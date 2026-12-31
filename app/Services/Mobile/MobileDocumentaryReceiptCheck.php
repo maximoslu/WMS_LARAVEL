@@ -9,6 +9,7 @@ use App\Models\OperationalTaskStep;
 use App\Models\User;
 use App\Services\OperationalTasks\ReceiptTaskOrigins;
 use App\Services\OperationalTasks\TaskAccess;
+use Illuminate\Database\Eloquent\Builder;
 
 final class MobileDocumentaryReceiptCheck
 {
@@ -20,22 +21,44 @@ final class MobileDocumentaryReceiptCheck
     /** @return array{OperationalTask, OperationalTaskStep} */
     public function lock(User $actor, int $taskId, bool $historical = false): array
     {
-        $task = OperationalTask::query()->where('source_type', 'receipt')
-            ->where('kind', MobileReceiptTaskCreation::KIND)->where('occurrence', MobileReceiptTaskCreation::OCCURRENCE)
+        $task = $this->documentaryTasks(OperationalTask::query())
             ->when(! $historical, fn ($query) => $query->where('assignee_id', $actor->id))->lockForUpdate()->findOrFail($taskId);
         abort_unless($this->access->allows($actor, $task->client_id, $task->warehouse_id, lock: true)
             && $this->access->compatibleWarehouse($task->client_id, $task->warehouse_id, lock: true), 404);
-        $steps = $task->steps()->lockForUpdate()->limit(2)->get();
+
+        return [$task, $this->documentaryStep($task, lock: true)];
+    }
+
+    public function visibleTask(User $actor, int $taskId): OperationalTask
+    {
+        $task = $this->documentaryTasks($this->access->visible($actor))->findOrFail($taskId);
+        $this->documentaryStep($task, lock: false);
+
+        return $task;
+    }
+
+    /** @param  Builder<OperationalTask>  $tasks
+     * @return Builder<OperationalTask>
+     */
+    private function documentaryTasks(Builder $tasks): Builder
+    {
+        return $tasks->where('source_type', 'receipt')->where('kind', MobileReceiptTaskCreation::KIND)
+            ->where('occurrence', MobileReceiptTaskCreation::OCCURRENCE);
+    }
+
+    private function documentaryStep(OperationalTask $task, bool $lock): OperationalTaskStep
+    {
+        $steps = $task->steps()->when($lock, fn ($query) => $query->lockForUpdate())->limit(2)->get();
         $step = $steps->first();
         abort_unless($steps->count() === 1 && $step->kind === 'check' && $step->required && $step->source_ref === null, 404);
 
         $created = $task->events()->where('action', 'create')->where('operation_key', $task->creation_key)
-            ->where('actor_id', $task->created_by)->sharedLock()->firstOrFail()->result;
+            ->where('actor_id', $task->created_by)->when($lock, fn ($query) => $query->sharedLock())->firstOrFail()->result;
         abort_unless(($created['creation_source'] ?? null) === 'mobile' && ($created['version'] ?? null) === 1
             && ($created['status'] ?? null) === OperationalTask::PENDING
             && (string) ($created['next_step_id'] ?? '') === (string) $step->id, 404);
 
-        return [$task, $step];
+        return $step;
     }
 
     public function receipt(OperationalTask $task): object

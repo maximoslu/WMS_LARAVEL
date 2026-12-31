@@ -7,6 +7,7 @@ use App\Models\OperationalTaskEvent;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Mobile\MobileAccess;
+use App\Services\Mobile\MobileReceiptCheckHistory;
 use App\Services\Mobile\MobileSessionService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\OperationalTasks\TaskCommands;
@@ -91,6 +92,20 @@ final class TaskController
         $record = $this->visible($actor)->findOrFail($task);
 
         return response()->json($this->task($record, $actor, $this->sessions->assignmentHash($request)));
+    }
+
+    public function receiptCheckHistory(Request $request, int $task, MobileReceiptCheckHistory $history): JsonResponse
+    {
+        abort_unless(MobileReceiptCheckHistory::enabled(), 404);
+        $actor = $this->actor($request);
+        abort_unless(MobileReceiptCheckHistory::allowsActor($actor), 403);
+        abort_unless(array_diff(array_keys($request->query()), ['page', 'limit']) === [], 422);
+        $input = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:'.MobileReceiptCheckHistory::MAX_PAGE],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        return response()->json($history->page($actor, $task, (int) ($input['page'] ?? 1), (int) ($input['limit'] ?? 25)));
     }
 
     public function acquire(Request $request, int $task): JsonResponse

@@ -201,6 +201,10 @@ final class MobileAccess
             && ($resolutionScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileReceiptCheckIncidentResolution::CAPABILITY, 'scopes' => $resolutionScopes] + $scope;
         }
+        if (MobileReceiptCheckHistory::enabled() && MobileReceiptCheckHistory::allowsActor($user) && $this->hasOperationalScope($user)
+            && ($historyScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileReceiptCheckHistory::CAPABILITY, 'scopes' => $historyScopes] + $scope;
+        }
         if ((MobileReceiptCheckCompletion::enabled() || MobileReceiptCheckRelease::enabled()
             || MobileReceiptCheckDocument::enabled() || MobileReceiptCheckIncident::enabled() || MobileReceiptCheckResume::enabled())
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)

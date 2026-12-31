@@ -21,6 +21,7 @@ return [
     'receipt_check_completion' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_COMPLETION', false) === true,
     'receipt_check_release' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_RELEASE', false) === true,
     'receipt_check_document' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_DOCUMENT', false) === true,
+    'receipt_check_history' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_HISTORY', false) === true,
     'receipt_check_incident' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT', false) === true,
     'receipt_check_incident_resolution' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT_RESOLUTION', false) === true,
     'receipt_check_resume' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_RESUME', false) === true,
