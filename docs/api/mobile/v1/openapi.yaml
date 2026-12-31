@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.77
+  version: 1.8.0-lab.79
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2038,6 +2038,88 @@ paths:
       description: Recupera el comprobante original de la identidad que registró el rechazo mientras conserva el acceso a la pareja.
       responses:
         '200': { $ref: '#/components/responses/MobileBookingRejectionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/operational-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileBookingOperationalQueue
+      x-mobile-capability: bookings.operate
+      description: Citas internas planificadas o en curso con solicitante interno activo y pareja vigente de Almacén. Cada página contiene hasta 25 citas.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileBookingApprovalId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileBookingApprovalId' } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        '200':
+          description: Citas operativas de la pareja solicitada.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBookingOperationalPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/operational-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+    get:
+      operationId: readMobileBookingOperationalContext
+      x-mobile-capability: bookings.operate
+      description: Muestra la cita operativa vigente, la próxima transición y su precondición. Una cita completada no tiene nueva acción.
+      responses:
+        '200':
+          description: Revisión de cita en Almacén.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBookingOperationalContext' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/operational-transitions:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+    post:
+      operationId: transitionMobileBookingOperation
+      x-mobile-capability: bookings.operate
+      description: Inicia una cita planificada o completa una cita en curso con el comando de Agenda WMS. Conserva la pareja, la franja, el muelle y las observaciones.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileBookingOperationalInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileBookingOperationalReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/operational-transitions/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileBookingOperationalReceipt
+      x-mobile-capability: bookings.operate
+      description: Recupera el comprobante original de la identidad autora con pareja vigente, incluso desde otra sesión o tras completarse la cita.
+      responses:
+        '200': { $ref: '#/components/responses/MobileBookingOperationalReceipt' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -4848,6 +4930,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileBookingRejectionReceipt' }
+    MobileBookingOperationalReceipt:
+      description: Comprobante del inicio o cierre operativo de la cita en WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileBookingOperationalReceipt' }
     MobilePortalReturnDecisionReceipt:
       description: Comprobante de la decisión del titular conservado en el expediente WMS.
       headers:
@@ -6762,6 +6852,57 @@ components:
         state: { type: string, const: rechazado }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileBookingOperationalContext:
+      type: object
+      required: [bookingId, reference, clientId, warehouseId, scheduledDate, timeFrom, timeTo, loadingDock, palletsExpected, state, nextAction, precondition]
+      additionalProperties: false
+      properties:
+        bookingId: { $ref: '#/components/schemas/MobileBookingApprovalId' }
+        reference: { type: string, minLength: 1 }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        scheduledDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        timeFrom: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        timeTo: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        loadingDock: { type: [string, 'null'] }
+        palletsExpected: { type: [integer, 'null'], minimum: 0 }
+        state: { type: string, enum: [planificado, en_curso, completado] }
+        nextAction: { type: [string, 'null'], enum: [start, complete, null] }
+        precondition: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+    MobileBookingOperationalPage:
+      type: object
+      required: [clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/MobileBookingOperationalContext' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileBookingOperationalInput:
+      type: object
+      required: [action, precondition]
+      additionalProperties: false
+      properties:
+        action: { type: string, enum: [start, complete] }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileBookingOperationalReceipt:
+      type: object
+      required: [operationKey, bookingId, clientId, warehouseId, action, previousState, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        bookingId: { $ref: '#/components/schemas/MobileBookingApprovalId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        action: { type: string, enum: [start, complete] }
+        previousState: { type: string, enum: [planificado, en_curso] }
+        state: { type: string, enum: [en_curso, completado] }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobileBookingCancellationContext:
       type: object
       required: [bookingId, reference, clientId, warehouseId, scheduledDate, timeFrom, timeTo, loadingDock, palletsExpected, state, precondition]
