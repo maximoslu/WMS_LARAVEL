@@ -131,6 +131,7 @@ final class MobileAccess
         if ($user->hasRole(Role::ALMACEN) && in_array('packing.read', $keys, true)) {
             foreach ([
                 'packing.parcel.create' => ['mobile.packing_parcel', null],
+                'packing.parcel.void' => ['mobile.packing_parcel_void', MobilePackingParcelVoids::OPERATION],
                 'packing.confirm' => ['mobile.packing_confirm', MobilePackingConfirmation::OPERATION],
                 'packing.handoff' => ['mobile.packing_handoff', MobilePackingHandoff::OPERATION],
             ] as $name => [$flag, $receiptOperation]) {

@@ -14,6 +14,7 @@ use App\Http\Controllers\Mobile\LocationCapacityController;
 use App\Http\Controllers\Mobile\OperationsReadController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
+use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReaderController;
 use App\Http\Controllers\Mobile\PickingPlanningController;
 use App\Http\Controllers\Mobile\PickingShortageReaderController;
@@ -100,6 +101,10 @@ Route::get('/tasks/packing/{job}/confirmation-operations/{key}', [PackingConfirm
     ->where(['job' => '[1-9][0-9]{0,17}', 'key' => '[0-9a-f-]{36}'])->name('packing.confirmation.operation');
 Route::get('/tasks/packing/{job}/parcel-context', [PackingParcelController::class, 'context'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.parcels.context');
+Route::get('/tasks/packing/{job}/parcel-corrections', [PackingParcelVoidController::class, 'index'])
+    ->where('job', '[1-9][0-9]{0,17}')->name('packing.parcels.void.index');
+Route::get('/tasks/packing/{job}/parcel-void-operations/{key}', [PackingParcelVoidController::class, 'operation'])
+    ->where('job', '[1-9][0-9]{0,17}')->whereUuid('key')->name('packing.parcels.void.operation');
 Route::get('/tasks/packing/{job}/audit', [PackingReaderController::class, 'audit'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.audit');
 Route::get('/tasks/packing/{job}/parcel-labels', [PackingReaderController::class, 'labels'])

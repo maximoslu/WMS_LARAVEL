@@ -6,6 +6,7 @@ use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
+use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
@@ -68,6 +69,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/tasks/packing/{job}/parcels', [PackingParcelController::class, 'store'])
         ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-parcel', MobileBearer::class])
         ->name('packing.parcels.store');
+    Route::post('/tasks/packing/{job}/parcels/{parcel}/void', [PackingParcelVoidController::class, 'store'])
+        ->where(['job' => '[1-9][0-9]{0,17}', 'parcel' => '[1-9][0-9]{0,17}'])
+        ->middleware(['throttle:30,1,mobile-packing-parcel-void', MobileBearer::class])->name('packing.parcels.void.store');
     Route::post('/inventory/count-discrepancies/{count}/lines/{line}/approve', [CountDiscrepancyApprovalController::class, 'approve'])
         ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])
         ->middleware(['throttle:12,1,mobile-count-discrepancy-approval', MobileBearer::class])->name('inventory.count-discrepancies.approve');

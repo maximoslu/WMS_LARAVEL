@@ -338,3 +338,7 @@ Foco SQLite de auditoría, etiquetas y detalle de Packing 4/64. Acredita lectura
 DEC-001. Árbol auxiliar sobre base exacta. La ventana, publicación y despliegue quedan fuera de este encargo.
 
 DEC-002. Fijar primero el contrato provisional, luego integrar la operación canónica, el acuse propio y la auditoría. Verificar en SQLite el movimiento de saldo entre bultos y unidades pendientes, el rechazo de un segundo intento y la conservación de inventario, reservas y expediciones.
+
+OpenAPI .38 en `365d242f`, huella SHA-256 `4ad64a852b84c7ef2c9114a8f0a60350000facde531768c7b097ba26846ac83c`. `packing.parcel.void` requiere grupo LAB, lectura Packing, el indicador dedicado, rol Almacén y pareja vigente. El GET se limita a bultos activos de un trabajo pendiente y permite buscar su etiqueta exacta. La misma clave recupera el acuse propio aunque se haya cerrado el trabajo o inhabilitado el perfil. La retirada del ámbito impide leerlo.
+
+La regresión de Packing en SQLite en memoria pasó 17 pruebas y 452 aserciones. El escenario sintético conserva un bulto de 6 unidades, devuelve 7 unidades a pendiente y mantiene intactas las filas de stock, reservas, movimientos y expediciones. El cotejo previo de un segundo operario queda obsoleto tras la primera operación y el de Web se invalida con la reapertura del trabajo. Un fallo de auditoría revierte la anulación y su acuse. Pint conforme. Quedan la prueba de concurrencia MySQL y el ensayo HTTPS/Firefox en la ventana coordinada.

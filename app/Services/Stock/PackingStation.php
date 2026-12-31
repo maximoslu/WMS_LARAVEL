@@ -117,9 +117,10 @@ final class PackingStation
         return $this->activeParcels($job)->where('id', $parcel)->firstOrFail(self::LABEL_FIELDS);
     }
 
-    public function parcelLabels(int $job, int $page, int $limit): Paginator
+    public function parcelLabels(int $job, int $page, int $limit, ?string $code = null): Paginator
     {
-        return $this->activeParcels($job)->orderBy('id')->simplePaginate($limit, self::LABEL_FIELDS, page: $page);
+        return $this->activeParcels($job)->when($code !== null, fn (Builder $query) => $query->where('code', $code))
+            ->orderBy('id')->simplePaginate($limit, self::LABEL_FIELDS, page: $page);
     }
 
     private function activeParcels(int $job): Builder
