@@ -20,6 +20,7 @@ use App\Http\Controllers\Mobile\PortalCaseReplyController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalGeneralCaseOpeningController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
+use App\Http\Controllers\Mobile\PortalOrderCancellationController;
 use App\Http\Controllers\Mobile\PortalReturnClosureController;
 use App\Http\Controllers\Mobile\PortalReturnDecisionController;
 use App\Http\Controllers\Mobile\PortalReturnDispositionController;
@@ -96,6 +97,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('bookingId', '[1-9][0-9]{0,17}')->name('portal.bookings.cancellation.context');
         Route::get('/portal/bookings/{bookingId}/cancellation-operations/{key}', [PortalBookingCancellationController::class, 'operation'])
             ->where('bookingId', '[1-9][0-9]{0,17}')->whereUuid('key')->name('portal.bookings.cancellation.operation');
+        Route::get('/orders/{orderId}/cancellation-context', [PortalOrderCancellationController::class, 'context'])
+            ->where('orderId', 'pedido-[1-9][0-9]{0,18}')->name('orders.cancellation.context');
+        Route::get('/orders/{orderId}/cancellation-operations/{key}', [PortalOrderCancellationController::class, 'operation'])
+            ->where('orderId', 'pedido-[1-9][0-9]{0,18}')->whereUuid('key')->name('orders.cancellation.operation');
 
         Route::get('/returns/authorization-queue', [PortalReturnIntakeController::class, 'index'])->name('returns.authorization.index');
         Route::get('/returns/{case}/authorization-operations/{key}', [PortalReturnIntakeController::class, 'operation'])
@@ -205,6 +210,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/portal/bookings/{bookingId}/cancel', [PortalBookingCancellationController::class, 'store'])
         ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-portal-booking-cancellation', MobileBearer::class])
         ->name('portal.bookings.cancellation.store');
+    Route::post('/orders/{orderId}/cancel', [PortalOrderCancellationController::class, 'store'])
+        ->where('orderId', 'pedido-[1-9][0-9]{0,18}')->middleware(['throttle:12,1,mobile-portal-order-cancellation', MobileBearer::class])
+        ->name('orders.cancellation.store');
     Route::post('/portal/returns/{case}/decision', [PortalReturnDecisionController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-portal-return-decision', MobileBearer::class])
         ->name('portal.returns.decision.store');
