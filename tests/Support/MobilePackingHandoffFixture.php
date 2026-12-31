@@ -26,9 +26,9 @@ final class MobilePackingHandoffFixture
 
     private readonly MobilePickingLabFixture $picking;
 
-    public function __construct(private readonly string $cohort)
+    public function __construct(private readonly string $cohort, ?MobilePickingLabFixture $picking = null)
     {
-        $this->picking = new MobilePickingLabFixture($cohort, multi: true, multiSuffix: 'PACK-HANDOFF');
+        $this->picking = $picking ?? new MobilePickingLabFixture($cohort, multi: true, multiSuffix: 'PACK-HANDOFF');
     }
 
     public function seed(): array
