@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.63
+  version: 1.8.0-lab.64
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -243,6 +243,44 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePortalCaseThread' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-cases/{case}/reply:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePortalCaseId' } }
+    post:
+      operationId: replyMobilePortalCase
+      x-mobile-capability: portal.incident-cases.reply
+      description: Añade un mensaje de texto a un caso general abierto o en atención del cliente vigente. El cuerpo JSON admite hasta 8192 bytes. Conserva el estado del caso.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalCaseReplyInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobilePortalCaseReplyReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-cases/{case}/reply-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePortalCaseId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobilePortalCaseReplyReceipt
+      x-mobile-capability: portal.incident-cases.reply
+      description: Recupera el comprobante original de respuesta para el mismo autor con acceso vigente al caso, aunque se haya resuelto después.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalCaseReplyReceipt' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -4433,6 +4471,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalDraftSubmitReceipt' }
+    MobilePortalCaseReplyReceipt:
+      description: Comprobante de que la respuesta del titular o delegado se incorporó al caso.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalCaseReplyReceipt' }
     MobilePortalIncidentCaseReceipt:
       description: Comprobante del alta de un caso de soporte por incidencia.
       headers:
@@ -6992,6 +7038,22 @@ components:
           items: { $ref: '#/components/schemas/MobilePortalCaseMessage' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePortalCaseReplyInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 6000 }
+    MobilePortalCaseReplyReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, caseId, state, recordedAt, correlationId]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobilePortalCaseId' }
+        state: { type: string, const: completed }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePortalIncidentCaseCommand:
       type: object
       additionalProperties: false
