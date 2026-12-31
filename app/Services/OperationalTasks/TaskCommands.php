@@ -180,7 +180,7 @@ final class TaskCommands
         ];
     }
 
-    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null, bool $guidedPickingConfirmation = false): array
+    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null, bool $guidedPickingConfirmation = false, string $source = 'web'): array
     {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
@@ -204,7 +204,7 @@ final class TaskCommands
         ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation, $source): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
@@ -295,7 +295,7 @@ final class TaskCommands
                     app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
                 }
 
-                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult);
+                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult, $source);
             }, 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'El comprobante ya está asociado a un paso confirmado.');
@@ -519,7 +519,7 @@ final class TaskCommands
         }
     }
 
-    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null, ?array $confirmation = null, array $extra = []): array
+    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null, ?array $confirmation = null, array $extra = [], string $source = 'web'): array
     {
         $next = isset($extra['closure']) ? null : $task->nextStep();
         $result = [
@@ -542,7 +542,7 @@ final class TaskCommands
         ]);
         $this->audit->record('operational_task_'.$action, 'operational_tasks', 'Comando de tarea operativa.',
             auditable: $task, subject: $step, user: $actor, clientId: $task->client_id, oldValues: $before,
-            newValues: $result, metadata: ['task_event_id' => $event->id], correlationId: $key);
+            newValues: $result, metadata: ['task_event_id' => $event->id], correlationId: $key, source: $source);
 
         return $result;
     }

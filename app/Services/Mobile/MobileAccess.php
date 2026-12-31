@@ -151,6 +151,10 @@ final class MobileAccess
                 }
             }
         }
+        if (config('mobile.task_supervisor_assignment') === true && $user->canAccessRole(Role::ADMINISTRACION)
+            && $this->hasOperationalScope($user)) {
+            $capabilities[] = ['key' => 'tasks.supervisor.assign'] + $scope;
+        }
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
                 $capabilities[] = ['key' => 'notifications.inbound'] + $scope;

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mobile\GuidedReceiptExecutionController;
 use App\Http\Controllers\Mobile\PickingExecutionController;
 use App\Http\Controllers\Mobile\PutawayConfirmationController;
+use App\Http\Controllers\Mobile\ReceiptTaskAssignmentController;
 use App\Http\Controllers\Mobile\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +54,13 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
             ->middleware('throttle:30,1,mobile-guided-receipt-command')->name('receipt-pallet-actions');
         Route::get('/receipt-pallet-operations/{key}', [GuidedReceiptExecutionController::class, 'operation'])->defaults('pallets', true)
             ->where('key', '[0-9a-f-]{36}')->name('receipt-pallet-operation');
+    });
+    Route::prefix('{task}')->where(['task' => '[1-9][0-9]{0,17}'])->group(function (): void {
+        Route::get('/supervisor-assignment', [ReceiptTaskAssignmentController::class, 'context'])->name('supervisor-assignment.context');
+        Route::post('/supervisor-assignment', [ReceiptTaskAssignmentController::class, 'store'])
+            ->middleware('throttle:30,1,mobile-task-supervisor-assignment')->name('supervisor-assignment.store');
+        Route::get('/supervisor-assignment-operations/{key}', [ReceiptTaskAssignmentController::class, 'operation'])
+            ->whereUuid('key')->name('supervisor-assignment.operation');
     });
     Route::get('/{task}', [TaskController::class, 'show'])->whereNumber('task')->name('show');
     Route::post('/{task}/assignment', [TaskController::class, 'acquire'])->whereNumber('task')->name('assignment.acquire');
