@@ -181,8 +181,15 @@ final class MobileAccess
         if ($this->canRecordPortalReturnReceiving($user) && ($receivingScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnReceiving::OPERATION, 'scopes' => $receivingScopes] + $scope;
         }
-        if ($this->canRecordPortalReturnInspection($user) && ($inspectionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT, 'scopes' => $inspectionScopes] + $scope;
+        $canInspect = $this->canRecordPortalReturnInspection($user);
+        $canInspectWithEvidence = $this->canRecordPortalReturnInspectionEvidence($user);
+        if (($canInspect || $canInspectWithEvidence) && ($inspectionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            if ($canInspect) {
+                $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT, 'scopes' => $inspectionScopes] + $scope;
+            }
+            if ($canInspectWithEvidence) {
+                $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT_EVIDENCE, 'scopes' => $inspectionScopes] + $scope;
+            }
         }
         if ($this->canReintegratePortalReturns($user) && ($reintegrateScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnReintegration::OPERATION, 'scopes' => $reintegrateScopes] + $scope;
@@ -445,6 +452,12 @@ final class MobileAccess
     public function canRecordPortalReturnInspection(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_inspection') === true
+            && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
+    public function canRecordPortalReturnInspectionEvidence(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_inspection_evidence') === true
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
     }
 

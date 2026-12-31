@@ -16,6 +16,7 @@ final class MobileSupervisorReturnAuthorizationAuditException extends RuntimeExc
             'arrive' => 'llegada',
             'receive' => 'registro de unidades',
             'inspect' => 'inspección',
+            'inspect_evidence' => 'inspección con evidencia',
             'client_decision' => 'decisión del titular',
             'decide' => 'reincorporación',
             'close' => 'cierre',
