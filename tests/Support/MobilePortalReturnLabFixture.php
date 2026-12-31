@@ -38,7 +38,7 @@ final class MobilePortalReturnLabFixture
         private readonly ?string $intake = null,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close', 'reject', 'hold', 'decline', 'evidence_read'], true) || $pilot || $request || $race))) {
+            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close', 'reject', 'hold', 'decline', 'evidence_read', 'reinspect'], true) || $pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
@@ -46,6 +46,7 @@ final class MobilePortalReturnLabFixture
             'decline' => '-RET-D',
             'inspect_evidence' => '-RET-E',
             'evidence_read' => '-RET-V',
+            'reinspect' => '-RET-I',
             'reject' => '-RET-X',
             'hold' => '-RET-H',
             'decide' => '-RET-R',
@@ -94,6 +95,16 @@ final class MobilePortalReturnLabFixture
                 'controlLogin' => $logins['control'], 'otherLogin' => $logins['other'],
                 'clientId' => (string) $clients['own']->id, 'otherClientId' => (string) $clients['other']->id,
             ];
+            if ($this->intake === 'reinspect') {
+                $operator = User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)
+                    ->whereHas('role', fn ($query) => $query->where('slug', Role::ALMACEN))->sole();
+                $actors['peer'] = User::query()->create([
+                    'name' => 'Cuenta sintética de reinspección '.$this->cohort, 'email' => $logins['peer'],
+                    'client_id' => $clients['own']->id, 'role_id' => $operator->role_id,
+                    'active' => true, 'portal_permissions' => null, 'password' => $operator->getAuthPassword(),
+                ]);
+                $manifest['peerLogin'] = $logins['peer'];
+            }
             if ($this->intake !== null) {
                 $this->requestForIntake($clients, $actors, $staff);
 
@@ -137,7 +148,8 @@ final class MobilePortalReturnLabFixture
         $operator = User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)->sole();
         $control = User::query()->where('email', 'almacen2@mobile-lab.test')->where('active', true)->sole();
         $outsideWorkers = in_array($this->intake, ['authorize', 'decline'], true) ? [$control] : [$staff, $control];
-        foreach (['own' => [$actors['owner'], [$staff, $operator]], 'other' => [$actors['other'], $outsideWorkers]] as $side => [$owner, $workers]) {
+        $ownWorkers = $this->intake === 'reinspect' ? [$staff, $operator, $actors['peer']] : [$staff, $operator];
+        foreach (['own' => [$actors['owner'], $ownWorkers], 'other' => [$actors['other'], $outsideWorkers]] as $side => [$owner, $workers]) {
             $client = $clients[$side];
             [$dispatch, $movement] = $this->createExpedition($client, $staff);
             $returns->request($owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 3]],
@@ -373,11 +385,12 @@ final class MobilePortalReturnLabFixture
 
         $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
         if ($this->intake !== null) {
-            if (in_array($this->intake, ['receive', 'inspect', 'inspect_evidence', 'decide', 'reject', 'hold'], true)) {
+            if (in_array($this->intake, ['receive', 'inspect', 'inspect_evidence', 'decide', 'reject', 'hold', 'reinspect'], true)) {
                 $primaryCase = $returns->firstWhere('external_reference', $own->code.'-SOLICITUD');
                 $masked = match ($this->intake) {
                     'inspect' => ['state', 'classification', 'defect', 'observations', 'inspected_by', 'updated_at'],
                     'inspect_evidence' => ['state', 'classification', 'defect', 'observations', 'inspected_by', 'evidence_path', 'evidence_mime', 'evidence_hash', 'updated_at'],
+                    'reinspect' => ['classification', 'defect', 'inspected_by', 'updated_at'],
                     'decide', 'hold' => ['state', 'goods_receipt_id', 'decided_by', 'decision_reason', 'updated_at'],
                     'reject' => ['state', 'decided_by', 'decision_reason', 'updated_at'],
                     'receive' => ['state', 'received_units', 'updated_at'],
@@ -395,7 +408,12 @@ final class MobilePortalReturnLabFixture
                     && (! $closing || $case->external_reference === $own->code.'-SOLICITUD')
                     ? array_diff_key((array) $case, array_flip($masked)) : (array) $case);
             }
-            if (in_array($this->intake, ['reject', 'hold'], true)) {
+            if ($this->intake === 'reinspect') {
+                $primaryId = $returns->firstWhere('external_reference', $own->code.'-SOLICITUD')->id;
+                $stable['events'] = $rows['events']->reject(fn (object $row): bool => $row->action === 'inspect'
+                    && (int) $row->return_case_id === (int) $primaryId
+                    && (json_decode((string) $row->details, true, flags: JSON_THROW_ON_ERROR)['held_reinspection'] ?? null) === true)->values();
+            } elseif (in_array($this->intake, ['reject', 'hold'], true)) {
                 $primaryId = $returns->firstWhere('external_reference', $own->code.'-SOLICITUD')->id;
                 $stable['events'] = $rows['events']->reject(fn (object $row): bool => $row->action === 'decide'
                     && (int) $row->return_case_id === (int) $primaryId)->values();
@@ -406,13 +424,13 @@ final class MobilePortalReturnLabFixture
             $stable['scopes'] = $scoped('operational_task_scopes');
             $stable['clients'] = DB::table('clients')->whereIn('id', $clients)->orderBy('clients.id')->get();
             $stable['warehouses'] = $scoped('warehouses');
-            if (in_array($this->intake, ['reject', 'hold', 'evidence_read'], true)) {
+            if (in_array($this->intake, ['reject', 'hold', 'evidence_read', 'reinspect'], true)) {
                 $stable['receiptLines'] = DB::table('goods_receipt_lines')->whereIn('goods_receipt_id', $rows['receipts']->pluck('id'))->orderBy('id')->get();
                 $stable['quarantine'] = DB::table('receipt_quarantine_cases')->whereIn('warehouse_id', $stable['warehouses']->pluck('id'))->orderBy('id')->get();
                 $stable['logisticUnits'] = $scoped('logistic_units');
                 $stable['stockAlerts'] = $scoped('stock_alert_events');
             }
-            if (in_array($this->intake, ['decide', 'reject', 'hold', 'evidence_read'], true)) {
+            if (in_array($this->intake, ['decide', 'reject', 'hold', 'evidence_read', 'reinspect'], true)) {
                 $stable['locations'] = DB::table('locations')->whereIn('warehouse_id', $stable['warehouses']->pluck('id'))->orderBy('id')->get();
                 $stable['locationCapacity'] = DB::table('location_capacity_settings')->whereIn('location_id', $stable['locations']->pluck('id'))
                     ->orderBy('location_id')->get();
@@ -456,6 +474,7 @@ final class MobilePortalReturnLabFixture
             'hold' => 'returns-hold-',
             'inspect_evidence' => 'returns-evidence-',
             'evidence_read' => 'returns-file-',
+            'reinspect' => 'returns-reinspect-',
             'decide' => 'returns-stock-',
             'client_decision' => 'returns-dec-',
             'inspect' => 'returns-insp-',
@@ -465,7 +484,7 @@ final class MobilePortalReturnLabFixture
             default => 'returns-',
         };
         $prefix .= strtolower($this->cohort);
-        $names = array_keys(self::GRANTS);
+        $names = array_keys(self::GRANTS + ($this->intake === 'reinspect' ? ['peer' => null] : []));
 
         return array_combine($names, array_map(fn (string $name): string => $prefix.'-'.$name.'@mobile-lab.test', $names));
     }

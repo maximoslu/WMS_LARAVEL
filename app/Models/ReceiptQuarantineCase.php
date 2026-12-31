@@ -45,6 +45,11 @@ class ReceiptQuarantineCase extends Model
         return $this->belongsTo(GoodsReceiptLine::class, 'goods_receipt_line_id');
     }
 
+    public function stockPallet(): BelongsTo
+    {
+        return $this->belongsTo(StockPallet::class);
+    }
+
     public function recorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');

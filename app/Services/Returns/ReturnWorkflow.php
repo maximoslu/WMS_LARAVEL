@@ -21,7 +21,11 @@ use Throwable;
 
 final class ReturnWorkflow
 {
-    public function __construct(private readonly ReturnAccess $access, private readonly ReturnStock $stock) {}
+    public function __construct(
+        private readonly ReturnAccess $access,
+        private readonly ReturnStock $stock,
+        private readonly ReturnHeldInspection $heldInspection,
+    ) {}
 
     public function create(User $actor, array $data): ReturnCase
     {
@@ -55,15 +59,35 @@ final class ReturnWorkflow
         ?UploadedFile $file = null,
         ?Closure $evidenceStored = null,
     ): void {
+        $this->apply($actor, $case, $action, $data, $file, $evidenceStored);
+    }
+
+    public function reinspectHeld(User $actor, ReturnCase $case, string $lineId, string $reason, string $key, Closure $verify): void
+    {
+        $this->apply($actor, $case, 'inspect', [
+            'operation_key' => $key, 'line_id' => $lineId, 'classification' => 'conforming', 'reason' => $reason,
+        ], verifyHeld: $verify);
+    }
+
+    private function apply(
+        User $actor,
+        ReturnCase $case,
+        string $action,
+        array $data,
+        ?UploadedFile $file = null,
+        ?Closure $evidenceStored = null,
+        ?Closure $verifyHeld = null,
+    ): void {
         $fileHash = $file ? hash_file('sha256', $file->getPathname()) : null;
         if ($file && $fileHash === false) {
             $this->fail('No se pudo leer la evidencia.');
         }
         $key = strtolower($data['operation_key']);
-        $hash = $this->fingerprint($actor, $action, $data + ['file_hash' => $fileHash]);
+        $hash = $this->fingerprint($actor, $action, $data + ['file_hash' => $fileHash]
+            + ($verifyHeld === null ? [] : ['held_reinspection' => true]));
         $storedPath = null;
         try {
-            DB::transaction(function () use ($actor, $case, $action, $data, $file, $fileHash, $hash, $key, &$storedPath, $evidenceStored): void {
+            DB::transaction(function () use ($actor, $case, $action, $data, $file, $fileHash, $hash, $key, &$storedPath, $evidenceStored, $verifyHeld): void {
                 $case = ReturnCase::query()->lockForUpdate()->findOrFail($case->id);
                 $manager = in_array($action, ['authorize', 'decline', 'identify', 'decide', 'close', 'client_decision', 'communicate'], true);
                 $actor = $this->access->authorize($actor, $case->client_id, $case->warehouse_id, $manager ? Role::ADMINISTRACION : Role::ALMACEN, lock: true);
@@ -143,6 +167,15 @@ final class ReturnWorkflow
                         break;
                     case 'inspect':
                         abort_unless($line && in_array($line->state, ['pending', 'inspected', 'held'], true), 409);
+                        if ($verifyHeld !== null) {
+                            $hold = $this->heldInspection->requiresCurrentEvidence($case, $line);
+                            $verifyHeld($case, $line, $hold);
+                            $line->update(['classification' => 'conforming', 'defect' => $message, 'inspected_by' => $actor->id]);
+                            $details = ['held_reinspection' => true, 'quarantine_id' => $hold->id, 'evidence_retained' => true];
+
+                            break;
+                        }
+
                         $observations = [
                             'lot' => LotNormalizer::normalize($data['lot'] ?? null),
                             'dates' => ShelfLife::fromInput($data),

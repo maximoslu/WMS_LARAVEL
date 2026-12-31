@@ -1,5 +1,20 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Reinspección conforme de una devolución retenida
+
+Servidor_MONGE · MOB-07 · Almacén · Rama `codex/mobile-fase3/return-reinspection`. Producto .48 `2ccb74f8`, base .47 `3efbffe2` e integración `546b70bc` con descarga .46, ajuste CORS `19a12890` y retención .43 ratificada.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar las bases compartidas. DEC-002. Cotejar la línea, su cuarentena y el acuse antes de abrir una ventana sintética coordinada.
+
+OpenAPI 1.8.0-lab.60, 190 operaciones, pin `a0e5047b`, SHA-256 `b8a27eb3ba9c7af1c6a7feb14dad1a3c188a5bdcc3211b733f0816e756b069f3`. El opt-in `WMS_MOBILE_LAB_RETURN_REINSPECTION` anuncia `returns.reinspect` a Almacén con pareja vigente. La cola reúne líneas no conformes en retención activa, en expedientes en inspección o cerrados. El comando verifica la evidencia privada y la precondición bajo bloqueo, conserva las observaciones originales y registra una inspección conforme con un acuse propio.
+
+Foco SQLite en memoria con 2 pruebas y 105 aserciones. Regresión de devoluciones Web/Mobile y perímetro LAB con 73 pruebas y 2.409 aserciones. Pint y revisión YAML conformes. Se acreditan las dos unidades que permanecen retenidas, el lote y la composición originales, el PDF y el acuse de retención íntegros, los conflictos tras una revisión Web y la reversión de la reinspección si falla el evento. El operario recupera el acuse desde otra sesión y después de una liberación Web, mientras conserva el ámbito. La primera acción siguiente es conciliar un único evento y acuse de reinspección en HTTPS/MySQL con un expediente sintético cerrado y existencias intactas.
+
+
+### Cohorte HTTPS/MySQL de reinspección
+
+Punto de control de `codex/mobile-fase3/return-reinspection-fixture`. Bases literales .48 `383eefc1` y .46 `209c7cfa`. DEC-001 y DEC-002. Continuar con la cohorte sintética, su auditor y el plan del lanzador. La ventana física se coordina después de comprobar el relevo de .47 y la huella exacta del contrato.
+
 ## Descarga privada de evidencia de devolución en Mobile
 
 Servidor_MONGE · MOB-07 · Almacén y Administración · Rama `codex/mobile-fase3/return-evidence-read`. Producto `b2982b5b`, base .45 `2ed7a766` y .43 ratificada `21fb62d1`.

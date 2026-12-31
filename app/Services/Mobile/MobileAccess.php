@@ -200,6 +200,9 @@ final class MobileAccess
                 $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT_EVIDENCE, 'scopes' => $inspectionScopes] + $scope;
             }
         }
+        if ($this->canReinspectHeldReturns($user) && ($reinspectionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileReturnReinspection::OPERATION, 'scopes' => $reinspectionScopes] + $scope;
+        }
         if ($this->canReadReturnEvidence($user) && ($evidenceScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileReturnEvidence::CAPABILITY, 'scopes' => $evidenceScopes] + $scope;
         }
@@ -495,6 +498,12 @@ final class MobileAccess
     public function canRecordPortalReturnInspectionEvidence(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_inspection_evidence') === true
+            && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
+    public function canReinspectHeldReturns(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_reinspection') === true
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
     }
 
