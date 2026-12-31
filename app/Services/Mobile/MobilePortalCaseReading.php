@@ -2,6 +2,7 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\Client;
 use App\Models\PortalCase;
 use App\Models\PortalCaseMessage;
 use App\Models\User;
@@ -15,6 +16,8 @@ final class MobilePortalCaseReading
 
     public const ATTACHMENT_CAPABILITY = 'portal.incident-cases.attachments.read';
 
+    public const ADMIN_CAPABILITY = 'administration.incident-cases.read';
+
     public function __construct(
         private readonly PortalCaseVisibility $visibility,
         private readonly PortalCaseAttachmentStorage $files,
@@ -22,7 +25,28 @@ final class MobilePortalCaseReading
 
     public function page(User $actor, int $page, int $limit): array
     {
-        $cases = $this->cases($actor)->latest('updated_at')->latest('id')->simplePaginate($limit, page: $page);
+        return $this->casePage($this->cases($actor), $page, $limit);
+    }
+
+    public function thread(User $actor, string $publicId, int $page, int $limit): array
+    {
+        return $this->caseThread($this->cases($actor), $publicId, $page, $limit, attachments: true);
+    }
+
+    public function adminPage(User $actor, Client $client, int $page, int $limit): array
+    {
+        return ['clientId' => (string) $client->id] + $this->casePage($this->cases($actor, $client), $page, $limit);
+    }
+
+    public function adminThread(User $actor, Client $client, string $publicId, int $page, int $limit): array
+    {
+        return ['clientId' => (string) $client->id] + $this->caseThread($this->cases($actor, $client), $publicId, $page, $limit, attachments: false);
+    }
+
+    /** @param Builder<PortalCase> $query */
+    private function casePage(Builder $query, int $page, int $limit): array
+    {
+        $cases = $query->latest('updated_at')->latest('id')->simplePaginate($limit, page: $page);
 
         return [
             'items' => $cases->getCollection()->map($this->summary(...))->all(),
@@ -31,11 +55,13 @@ final class MobilePortalCaseReading
         ];
     }
 
-    public function thread(User $actor, string $publicId, int $page, int $limit): array
+    /** @param Builder<PortalCase> $query */
+    private function caseThread(Builder $query, string $publicId, int $page, int $limit, bool $attachments): array
     {
-        $case = $this->cases($actor)->where('public_id', $publicId)->firstOrFail();
+        $case = $query->where('public_id', $publicId)->firstOrFail();
         $messages = $case->messages()->select(['id', 'body', 'created_at', 'from_staff'])
-            ->selectRaw("CASE WHEN attachment_path <> '' AND attachment_name <> '' THEN 1 ELSE 0 END AS has_attachment")
+            ->when($attachments, fn ($query) => $query
+                ->selectRaw("CASE WHEN attachment_path <> '' AND attachment_name <> '' THEN 1 ELSE 0 END AS has_attachment"))
             ->orderBy('id')->simplePaginate($limit, page: $page);
 
         return [
@@ -44,7 +70,7 @@ final class MobilePortalCaseReading
                 'body' => $message->body,
                 'createdAt' => $message->created_at->utc()->toIso8601ZuluString(),
                 'origin' => $message->from_staff ? 'staff' : 'client',
-                'hasAttachment' => (bool) $message->has_attachment,
+                ...($attachments ? ['hasAttachment' => (bool) $message->has_attachment] : []),
             ])->all(),
             'page' => $page,
             'nextPage' => $messages->hasMorePages() && $page < 1000 ? $page + 1 : null,
@@ -83,9 +109,10 @@ final class MobilePortalCaseReading
     }
 
     /** @return Builder<PortalCase> */
-    private function cases(User $actor): Builder
+    private function cases(User $actor, ?Client $client = null): Builder
     {
-        return $this->visibility->scope($actor)->whereNull('return_public_id')
+        return $this->visibility->scope($actor, staff: $client !== null)->whereNull('return_public_id')
+            ->when($client !== null, fn (Builder $query) => $query->where('client_id', $client->id))
             ->select(['id', 'public_id', 'subject', 'category', 'status', 'created_at', 'updated_at']);
     }
 

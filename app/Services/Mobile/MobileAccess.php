@@ -101,6 +101,16 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if ($this->adminPortalCaseReadingEnabled() && $this->canReadAdminPortalCases($user)) {
+            $caseClients = $this->adminPortalCaseClients($user)->orderBy('id')->limit(1000)
+                ->pluck('id')->map(static fn ($id): string => (string) $id)->all();
+            if ($caseClients !== []) {
+                $capabilities[] = ['key' => MobilePortalCaseReading::ADMIN_CAPABILITY, 'clientIds' => $caseClients];
+                if (config('mobile.admin_portal_case_reply') === true) {
+                    $capabilities[] = ['key' => MobileAdminPortalCaseReply::CAPABILITY, 'clientIds' => $caseClients];
+                }
+            }
+        }
         if ($this->canSubmitPortalBookings($user)) {
             $capabilities[] = ['key' => MobilePortalBookingSubmission::OPERATION, 'clientIds' => [(string) $user->client_id]];
         }
@@ -368,6 +378,11 @@ final class MobileAccess
         return config('mobile.portal_case_attachments_read') === true && $this->canReadPortalCases($user);
     }
 
+    public function canReadPortalCaseNotices(User $user): bool
+    {
+        return config('mobile.portal_case_notices_read') === true && $this->canReadPortalCases($user);
+    }
+
     public function canReadPortalCases(User $user): bool
     {
         return config('mobile.portal_cases_read') === true
@@ -375,6 +390,40 @@ final class MobileAccess
             && EnsureClientPortalSelfService::allowsClient($user->client)
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.index')
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.show');
+    }
+
+    public function adminPortalCaseReadingEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.admin_portal_cases_read') === true
+            && EnsureClientPortalSelfService::enabled();
+    }
+
+    public function canReadAdminPortalCases(User $user): bool
+    {
+        return $user->active && $user->hasRole(Role::ADMINISTRACION) && $user->portal_permissions === null;
+    }
+
+    /** @return Builder<Client> */
+    public function adminPortalCaseClients(User $user): Builder
+    {
+        return Client::query()
+            ->whereIn('id', $this->documentScopes($user)->select('client_id'))
+            ->when(EnsureClientPortalSelfService::pilotMode(), fn (Builder $clients) => $clients
+                ->where('portal_self_service_pilot_enabled', true));
+    }
+
+    /** The caller already locks the actor. Hold the matching client and one live scope until commit. */
+    public function lockAdminPortalCaseClient(User $user, string $clientId): Client
+    {
+        $client = $this->adminPortalCaseClients($user)->sharedLock()->findOrFail($clientId, ['id']);
+        abort_unless((string) $client->id === $clientId, 404);
+        $scope = $this->documentScopes($user)->where('client_id', $client->id)->orderBy('id')
+            ->sharedLock()->firstOrFail(['warehouse_id']);
+        Warehouse::query()->whereKey($scope->warehouse_id)->where('active', true)
+            ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $client->id))
+            ->sharedLock()->firstOrFail(['id']);
+
+        return $client;
     }
 
     public function canReplyToPortalCases(User $user): bool
