@@ -7,8 +7,10 @@ use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Mobile\MobileAccess;
+use App\Services\Mobile\MobileSessionService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\PackingStation;
+use App\Support\Stock\LogisticBarcode;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 
 final class PackingReaderController
 {
@@ -79,8 +82,7 @@ final class PackingReaderController
         $page = (int) ($pagination['page'] ?? 1);
         $limit = (int) ($pagination['limit'] ?? 20);
         $labels = DB::transaction(function () use ($query, $job, $page, $limit): array {
-            $record = $query->addSelect('job.client_id', 'job.warehouse_id')->where('job.id', $job)
-                ->whereIn('job.state', ['packed', 'handed'])->firstOrFail();
+            $record = $this->labelJob($query, $job);
             $order = MerchandiseRequest::query()->where('client_id', $record->client_id)->findOrFail($record->merchandise_request_id);
             $parcels = $this->packing->parcelLabels($job, $page, $limit);
 
@@ -106,6 +108,33 @@ final class PackingReaderController
         });
 
         return response()->json($labels)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function barcode(Request $request, int $job, int $parcel, MobileSessionService $sessions): JsonResponse
+    {
+        abort_unless($this->mobile->packingBarcodePreviewEnabled(), 404);
+        $preview = $sessions->withLockedActor($request, function (User $actor) use ($request, $job, $parcel): array {
+            $query = $this->visible($actor);
+            abort_unless($request->query() === [], 422);
+            $record = $this->labelJob($query, $job, currentRead: true);
+            abort_unless($this->access->allows($actor, (int) $record->client_id, (int) $record->warehouse_id, lock: true), 404);
+            $label = $this->packing->parcelForLabel($job, $parcel, currentRead: true);
+            try {
+                $drawing = LogisticBarcode::packingBars($label->code);
+            } catch (InvalidArgumentException) {
+                abort(404);
+            }
+
+            return [
+                'jobId' => (string) $record->id,
+                'parcelId' => (string) $label->id,
+                'clientId' => (string) $record->client_id,
+                'warehouseId' => (string) $record->warehouse_id,
+                'code' => $label->code,
+            ] + $drawing;
+        });
+
+        return response()->json($preview)->header('Cache-Control', 'private, no-store');
     }
 
     public function audit(Request $request, int $job): JsonResponse
@@ -145,6 +174,13 @@ final class PackingReaderController
                 'page' => $page, 'nextPage' => $logs->hasMorePages() && $page < 1000 ? $page + 1 : null,
             ])->header('Cache-Control', 'private, no-store');
         });
+    }
+
+    private function labelJob(Builder $visible, int $job, bool $currentRead = false): object
+    {
+        return $visible->addSelect('job.client_id', 'job.warehouse_id')->where('job.id', $job)
+            ->whereIn('job.state', ['packed', 'handed'])
+            ->when($currentRead, fn (Builder $query) => $query->sharedLock())->firstOrFail();
     }
 
     private function visible(User $actor): Builder

@@ -112,9 +112,10 @@ final class PackingStation
             ->orderBy('id')->get([...self::LABEL_FIELDS, 'evidence_mime'])->all();
     }
 
-    public function parcelForLabel(int $job, int $parcel): object
+    public function parcelForLabel(int $job, int $parcel, bool $currentRead = false): object
     {
-        return $this->activeParcels($job)->where('id', $parcel)->firstOrFail(self::LABEL_FIELDS);
+        return $this->activeParcels($job)->where('id', $parcel)
+            ->when($currentRead, fn (Builder $query) => $query->sharedLock())->firstOrFail(self::LABEL_FIELDS);
     }
 
     public function parcelLabels(int $job, int $page, int $limit, ?string $code = null): Paginator

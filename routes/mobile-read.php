@@ -127,6 +127,8 @@ Route::get('/tasks/packing/{job}/audit', [PackingReaderController::class, 'audit
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.audit');
 Route::get('/tasks/packing/{job}/parcel-labels', [PackingReaderController::class, 'labels'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.parcels.labels');
+Route::get('/tasks/packing/{job}/parcel-labels/{parcel}/barcode', [PackingReaderController::class, 'barcode'])
+    ->where(['job' => '[1-9][0-9]{0,17}', 'parcel' => '[1-9][0-9]{0,17}'])->name('packing.parcels.barcode');
 Route::get('/tasks/packing/{job}/parcel-operations/{key}', [PackingParcelController::class, 'operation'])
     ->where(['job' => '[1-9][0-9]{0,17}', 'key' => '[0-9a-f-]{36}'])->name('packing.parcels.operation');
 Route::get('/tasks/packing/{packingId}', [PackingReaderController::class, 'show'])->whereNumber('packingId')->name('packing.show');
