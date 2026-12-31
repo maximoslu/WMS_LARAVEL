@@ -101,6 +101,9 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if ($this->canApproveBookings($user) && ($bookingScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileBookingApproval::OPERATION, 'scopes' => $bookingScopes] + $scope;
+        }
         if (config('mobile.variant') === 'grouped' && config('mobile.location_capacity') === true && $user->client_id === null
             && $this->canReadExecutive($user) && ($locationScopes = $this->locationCapacity->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'location-capacity.read', 'scopes' => $locationScopes] + $scope;
@@ -361,6 +364,18 @@ final class MobileAccess
     {
         return config('mobile.variant') === 'grouped' && config('mobile.task_supervisor_assignment') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
+    public function canApproveBookings(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.booking_approval') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user) && $this->canReadBookings($user);
+    }
+
+    /** @return Builder<OperationalTaskScope> */
+    public function bookingApprovalScopes(User $user): Builder
+    {
+        return $this->documentScopes($user);
     }
 
     public function canReassignReceiptTasks(User $user): bool
