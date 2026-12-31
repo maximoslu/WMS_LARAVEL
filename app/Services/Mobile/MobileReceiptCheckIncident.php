@@ -110,6 +110,11 @@ final class MobileReceiptCheckIncident
         return $context + ['precondition' => $this->digest([$context, $receipt->inbound_notice_id, $receipt->updated_at])];
     }
 
+    public function recognizes(OperationalTask $task, OperationalTaskStep $step, OperationalTaskEvent $event): bool
+    {
+        return $this->proof($task, $step, $event) !== null;
+    }
+
     private function proof(OperationalTask $task, OperationalTaskStep $step, OperationalTaskEvent $event): ?array
     {
         $result = $event->result;

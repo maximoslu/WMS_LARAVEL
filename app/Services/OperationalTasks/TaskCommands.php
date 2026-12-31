@@ -187,7 +187,7 @@ final class TaskCommands
 
     public function execute(
         User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null,
-        bool $guidedPickingConfirmation = false, string $source = 'web', array $documentaryIncident = [],
+        bool $guidedPickingConfirmation = false, string $source = 'web', array $documentaryIncident = [], array $documentaryResolution = [],
     ): array {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
@@ -199,6 +199,7 @@ final class TaskCommands
         $evidenceId = isset($data['evidence_id']) ? (int) $data['evidence_id'] : null;
         $assignmentId = isset($data['assignment_id']) ? strtolower($data['assignment_id']) : null;
         abort_if($documentaryIncident !== [] && ($action !== 'incident' || $source !== 'mobile' || $assignmentId === null || $sessionHash === null), 422);
+        abort_if($documentaryResolution !== [] && ($action !== 'resolve' || $source !== 'mobile' || $assignmentId !== null || $sessionHash !== null), 422);
         $resolution = $data['resolution'] ?? null;
         $observations = $data['observations'] ?? [];
         $receiptLines = $data['receipt_lines'] ?? [];
@@ -212,7 +213,7 @@ final class TaskCommands
         ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation, $source, $documentaryIncident): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation, $source, $documentaryIncident, $documentaryResolution): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
@@ -240,6 +241,9 @@ final class TaskCommands
                 }
                 if ($documentaryIncident !== []) {
                     $input[] = ['documentary_incident' => $documentaryIncident];
+                }
+                if ($documentaryResolution !== []) {
+                    $input[] = ['documentary_resolution' => $documentaryResolution];
                 }
                 $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
@@ -306,7 +310,9 @@ final class TaskCommands
                     app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
                 }
 
-                $extra = $putawayResult + ($documentaryIncident === [] ? [] : ['documentary_incident' => $documentaryIncident]);
+                $extra = $putawayResult
+                    + ($documentaryIncident === [] ? [] : ['documentary_incident' => $documentaryIncident])
+                    + ($documentaryResolution === [] ? [] : ['documentary_resolution' => $documentaryResolution]);
 
                 return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $extra, $source);
             }, 3);

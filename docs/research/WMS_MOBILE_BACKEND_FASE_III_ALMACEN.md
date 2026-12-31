@@ -701,6 +701,18 @@ La respuesta usa nombre fijo `albaran.pdf`, `nosniff` y `no-store`. Los dos orí
 
 La cohorte `-AgendaBlind -ReceiptCheckDocument` reutiliza la preparación .58. Habilita su contexto para el visor y la capacidad de descarga. Prepara un único PDF canónico sintético de 606 bytes en el albarán principal, una tarea con toma Web del mismo operario y un control de pareja ajena. `test-receipt-check-document-consumer.ps1` recibe identificadores, tamaño y SHA-256 con el prefijo `MAXIMO_LAB_RECEIPT_CHECK_DOCUMENT_`. La auditoría concilia exactamente una toma Mobile y una descarga canónica del mismo operario, con tarea pendiente en versión 2, paso, albarán, PDF e inventario preservados. La retirada archiva dos clientes, retira dos ámbitos y conserva el PDF. La ejecución HTTPS/MySQL queda para la ventana coordinada.
 
+### Resolución supervisora de una incidencia de comprobación documental .65
+
+31/12/2026 · Servidor_MONGE · Administración y Almacén · DEC-001 y DEC-002. Rama `codex/mobile-fase3/receipt-check-incident-resolution`, base de producto .64 `b162c948`. OpenAPI 1.8.0-lab.75 de 227 operaciones, pin `07183f4d`, SHA-256 `a3ca51ca5105cc2f25c88b7ae62cb5e25cb73affb2dd6ac6a2a80a84d824297f`. Swagger y compilación Ajv de los 294 esquemas aprobadas.
+
+El opt-in `WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT_RESOLUTION` anuncia `tasks.receipt-check.incident.resolve` a Administración por pareja vigente. El GET de contexto identifica la tarea .51, el albarán y el paso pendiente. El último cambio de estado debe ser una incidencia .64 acreditada por su evento y auditoría canónicos. El texto del operario permanece en WMS. La revisión vincula el último incidente, la pareja, el albarán y la versión en una precondición. El POST requiere el motivo de Administración, hasta 1000 caracteres, y clave UUID v4.
+
+El circuito Web `OperationalTaskController::execute` llega a `TaskCommands::authorizeAction` para reservar `resolve` a supervisión. Mobile exige Administración y ámbito exactos y usa la misma transición de `incident` a `paused`. Cambian el estado y la versión y se añaden el evento `resolve` y la auditoría `operational_task_resolve`. Se conservan el paso pendiente, el responsable, el identificador de toma, la familia y su vencimiento, el albarán, el aviso y el inventario. No hay migración para la operación.
+
+El acuse acredita el último incidente previo a la resolución, la versión, el evento y la auditoría del mismo actor. Se recupera desde otra sesión con la pareja vigente incluso después de una incidencia posterior. Una clave reutilizada con otra intención devuelve 409; una resolución Web previa o una revisión obsoleta devuelve 409 con clave nueva. El motivo administrativo queda únicamente en el evento WMS.
+
+La regresión aislada aprobó 31 pruebas y 890 aserciones. Acredita los controles de pareja y rol, documentos Web, una incidencia Web posterior, versión obsoleta por nueva toma, reversión al fallar la auditoría y recuperación histórica tras una incidencia posterior. La prueba HTTPS/MySQL queda para la cohorte coordinada.
+
 ### Reanudación de una comprobación documental .66
 
 31/12/2026 · 08:15 Madrid · Almacén y Administración · Servidor_MONGE. DEC-001 y DEC-002. Punto inicial en `codex/mobile-fase3/receipt-check-resume`, base `05bacb3e`. El alcance es reanudar la comprobación .51 tras la resolución Mobile .65 de una incidencia .64, con toma Mobile vigente y paso documental pendiente. Preparar OpenAPI 1.8.0-lab.76, el comando WMS `resume`, comprobante histórico propio y validación SQLite. Pendiente incorporar literalmente .65 y su cohorte. Siguiente punto: compartir el pin de contrato y acreditar que una pausa o resolución Web no habilita la acción. Trabajo local, con ensayo HTTPS/MySQL reservado a coordinación.
