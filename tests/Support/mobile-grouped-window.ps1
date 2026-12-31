@@ -46,6 +46,8 @@ param(
 
     [switch]$PickingExecuteConsumer,
 
+    [switch]$PickingMulti,
+
     [switch]$PickingShortage,
 
     [switch]$PickingShortageReview,
@@ -155,6 +157,9 @@ if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensay
 if ($PickingExecuteConsumer -and (!$PickingExecute -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de picking requiere PickingExecute y ConsumerScript.'
 }
+if ($PickingMulti -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
+    throw 'El picking sucesivo exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
+}
 if ($PickingShortage -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'El faltante de picking requiere AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
@@ -181,6 +186,7 @@ if ($AgendaBlind) { Write-Output 'Recorrido de Agenda y recuentos ciegos.' }
 if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego.' }
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una preparación de picking.' }
+if ($PickingMulti) { Write-Output 'Opt-in adicional: picking sucesivo de dos líneas y entrega única a Packing.' }
 if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
@@ -259,6 +265,7 @@ try {
     $script:mobileGroupedEnabled = $false
     $script:mobileGroupedPicking = $PickingPlanning.IsPresent
     $script:mobileGroupedPickingExecute = $PickingExecute.IsPresent
+    $script:mobileGroupedPickingMulti = $PickingMulti.IsPresent
     $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
@@ -311,6 +318,8 @@ try {
                 $environment.WMS_MOBILE_LAB_BLIND_CAPTURE = 'true'
             }
             $environment.WMS_MOBILE_GROUP_PICKING_EXECUTE = if ($script:mobileGroupedPickingExecute) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_PICKING_MULTI = if ($script:mobileGroupedPickingMulti) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PICKING_MULTI = $environment.WMS_MOBILE_GROUP_PICKING_MULTI
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead) { 'true' } else { 'false' }
@@ -325,7 +334,7 @@ try {
             if ($script:mobileGroupedPickingShortageReview) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
             }
-            if ($script:mobileGroupedPickingExecute -or $script:mobileGroupedPickingShortage) {
+            if ($script:mobileGroupedPickingExecute -or $script:mobileGroupedPickingShortage -or $script:mobileGroupedPickingMulti) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
                 $environment.WMS_MOBILE_LAB_PICKING_CONFIRM = 'true'
                 $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '30'
@@ -385,6 +394,12 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
+            if ($PickingMulti) {
+                if ($fixture.pickingMulti.pickingMultiAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+                    throw 'Falta la huella de partida del picking sucesivo.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_SNAPSHOT = $fixture.pickingMulti.pickingMultiAuditSha256
+            }
             if ($PickingShortage) {
                 if ($fixture.pickingShortage.pickingShortageAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
                     throw 'Falta la huella de partida del faltante de picking.'
@@ -626,6 +641,15 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_LOT = $execution.pickingLot
             $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_UNITS = [string]$execution.pickingUnits
         }
+        if ($PickingMulti) {
+            $multi = $fixture.pickingMulti
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_MULTI_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_MULTI_RUN_ID = $multi.pickingId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_MULTI_REFERENCE = $multi.pickingOrderReference
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_MULTI_CLIENT_ID = $multi.pickingClientId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_MULTI_WAREHOUSE_ID = $multi.pickingWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_MULTI_STEPS = ConvertTo-Json -InputObject @($multi.pickingMultiSteps) -Depth 4 -Compress
+        }
         if ($PickingShortage) {
             $shortage = $fixture.pickingShortage
             $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_E2E = '1'
@@ -851,6 +875,7 @@ try {
                 if ($PackingParcel) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER = 'true' }
                 if ($PackingConfirm) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
+                if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }

@@ -49,6 +49,10 @@ try {
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
     $execution = config('mobile.picking_confirm') === true && getenv('WMS_MOBILE_GROUP_PICKING_EXECUTE') !== 'false'
         ? new MobilePickingLabFixture($cohort, execute: true) : null;
+    $multi = config('mobile.picking_multi') === true && config('mobile.picking_confirm') === true
+        && getenv('WMS_MOBILE_GROUP_PICKING_MULTI') === 'true' ? new MobilePickingLabFixture($cohort, multi: true) : null;
+    $multiSnapshot = (string) getenv('WMS_MOBILE_GROUP_PICKING_MULTI_SNAPSHOT');
+    $browserMulti = $multi !== null && getenv('WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER') === 'true';
     $shortage = config('mobile.picking_shortage') === true ? new MobilePickingLabFixture($cohort, shortage: true) : null;
     $shortageReview = config('mobile.picking_shortage_read') === true ? new MobilePickingShortageReviewFixture($cohort) : null;
     $shortageReviewSnapshot = (string) getenv('WMS_MOBILE_GROUP_PICKING_SHORTAGE_REVIEW_SNAPSHOT');
@@ -59,7 +63,7 @@ try {
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
     $browserPackingConfirm = $packingConfirm && getenv('WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER') === 'true';
-    if (($picking !== null || $execution !== null || $shortage !== null || $shortageReview !== null) && config('wms.picking_laboratory') !== true) {
+    if (($picking !== null || $execution !== null || $multi !== null || $shortage !== null || $shortageReview !== null) && config('wms.picking_laboratory') !== true) {
         exit(65);
     }
     if ($action === 'audit') {
@@ -78,6 +82,7 @@ try {
             fn (): array => $receiptQuarantine?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
             fn (): array => $execution?->close() ?? [],
+            fn (): array => $multi?->close() ?? [],
             fn (): array => $shortage?->close() ?? [],
             fn (): array => $shortageReview?->close() ?? [],
             fn (): array => $packing?->close($packingSnapshot) ?? [],
@@ -112,6 +117,7 @@ try {
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
             + ($inventoryHistory?->audit((string) getenv('WMS_MOBILE_GROUP_INVENTORY_HISTORY_SNAPSHOT')) ?? [])
             + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? [])
+            + ($multi?->auditMulti($multiSnapshot, $browserMulti) ?? [])
             + ($shortage?->auditShortage($shortageSnapshot, $browserShortage) ?? [])
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
     } else {
@@ -122,6 +128,7 @@ try {
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($inventoryHistory?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
+            + ($multi === null ? [] : ['pickingMulti' => $multi->seed()])
             + ($shortage === null ? [] : ['pickingShortage' => $shortage->seed()])
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
