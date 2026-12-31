@@ -11,3 +11,7 @@ El POST admite hasta 50 líneas y una clave de idempotencia. Crear borrador y gu
 **Variantes de stock** · La consulta propuesta usa `StockVariantCatalog`, el mismo catálogo de pedidos que la web. Devuelve como máximo 15 variantes y los campos de selección necesarios. La capacidad `portal.drafts.create` se anuncia solo al titular si el piloto está habilitado. El foco SQLite ampliado aprobó 4 pruebas y 43 aserciones, incluido catálogo de otro cliente.
 
 **Siguiente integración** · OpenAPI propuesto 1.7.0-lab.1. El indicador `WMS_MOBILE_LAB_PORTAL_DRAFTS` vuelve a estar apagado. Repetir con `PortalDraftWindow`, una cohorte nueva y el SHA de la rama del recinto. Antes de habilitar la pantalla, incorporar el consumidor de variantes y sus pruebas. El envío del pedido seguirá el circuito WMS, con sus validaciones y efectos ratificados por Dirección.
+
+## Cancelación de un pedido existente .62
+
+Servidor_MONGE · Portal de clientes · Rama `codex/mobile-fase3/portal-order-cancellation`, base .60 `771a907c`. DEC-001 y DEC-002. Fijar primero el contrato .72 para el titular de un pedido pendiente en su cliente, sin expedición, preparación ni reservas activas. Aplicar la cancelación canónica, acreditar el acuse por autor y comprobar los cambios concurrentes mediante una segunda lectura bajo bloqueo.
