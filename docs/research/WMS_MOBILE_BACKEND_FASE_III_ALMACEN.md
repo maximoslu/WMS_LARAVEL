@@ -2,7 +2,11 @@
 
 ## Alta supervisora de comprobación documental de una entrada
 
-Servidor_MONGE · MOB-07 · Administración y Almacén · Rama `codex/mobile-fase3/receipt-task-creation`, base .49 `6ec943b5` y pin .62 `9dddb4c8`. DEC-001 y DEC-002. Continuar en este árbol aislado. Turno ya identifica entradas con aviso, líneas y nave acreditada, pendientes y sin tarea operativa abierta. El alta reutilizará `TaskCommands::create` y un paso WMS de comprobación documental. La primera verificación cotejará alta, custodia, comprobante, tarea abierta y cierre en terminal PDA con inventario intacto.
+Servidor_MONGE · MOB-07 · Administración y Almacén · Rama `codex/mobile-fase3/receipt-task-creation`, base .49 `6ec943b5` y producto .51 `ba2c6563`. DEC-001 y DEC-002. Continuar en este árbol aislado para componer la cohorte sintética.
+
+OpenAPI 1.8.0-lab.62, 197 operaciones, `9dddb4c8`, SHA-256 `74032f4a6d1b5f3fea85d3275d14441f10539e75e88d9a4ca1f8c18fe46351f2`. El opt-in `WMS_MOBILE_LAB_TASK_SUPERVISOR_CREATION` anuncia `tasks.supervisor.create` a Administración en sus parejas vigentes. La consulta reutiliza las candidatas de Turno y comprueba la nave de las líneas con destino. El alta revalida el origen bloqueado y crea la tarea `recepcion`, ocurrencia `comprobacion`, con un paso documental obligatorio y la prioridad de WMS. La pareja, el creador y la procedencia Mobile quedan ligados al evento canónico de alta que sirve de comprobante.
+
+La regresión SQLite en memoria pasó 42 pruebas y 948 aserciones, incluido el recorrido de alta, consulta, recuperación y cierre documental en PDA. Se verificaron la tarea Web abierta, dos solicitudes ordenadas con claves distintas sobre la misma entrada, la prioridad urgente al consultar la cola, la retirada de ámbito y la reversión de la tarea, el paso y el evento ante un fallo. El terminal PDA completa el paso mediante toma, renovación, inicio, confirmación y cierre de WMS. La comprobación preserva el estado de la entrada, los movimientos y los avisos. Pint y revisión YAML conformes. La primera acción siguiente es conciliar una sola alta y un solo acuse en la ventana HTTPS/MySQL sintética.
 
 
 ## Reinspección conforme de una devolución retenida
