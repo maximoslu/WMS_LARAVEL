@@ -7,6 +7,7 @@ use App\Models\GoodsReceipt;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsReceipts\GoodsReceiptDocumentStorage;
 use App\Services\Mobile\MobileAccess;
+use App\Services\Mobile\MobilePortalCaseReading;
 use App\Support\GoodsReceipts\DocumentDisplayNamer;
 use App\Support\Mobile\MobileApiResponse;
 use App\Support\Mobile\MobileProblem;
@@ -40,6 +41,10 @@ final class ReadController
             if (config('mobile.portal_draft_submit') === true) {
                 $capabilities[] = ['key' => 'portal.drafts.submit', 'clientIds' => [(string) $user->client_id]];
             }
+        }
+
+        if ($this->access->canReadPortalCases($user)) {
+            $capabilities[] = ['key' => MobilePortalCaseReading::CAPABILITY, 'clientIds' => [(string) $user->client_id]];
         }
 
         if ($this->access->canOpenPortalIncidentCase($user)) {
