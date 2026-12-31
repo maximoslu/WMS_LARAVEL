@@ -798,6 +798,14 @@ El contrato `1.8.0-lab.83` añade `GET /executive/daily-operations`. `WMS_MOBILE
 
 La cohorte `-ExecutiveDailyOperations` añade clientes sintéticos A/B y un cliente inactivo, con líneas manuales y sus asociaciones WMS de gestión y viaje. El caso A acredita apertura 37, almacenados 43, movidos 10 y previstos 39. La fecha control de A no tiene asiento y B tiene cero registrado para la misma fecha. Administración y Almacén conservan una pareja A y reciben 403. El auditor coteja días, líneas, cuentas, clientes, ámbitos, existencias, operaciones, facturación, avisos y cola antes de retirar la cohorte. Pasaron 3 pruebas con 81 aserciones SQLite. La prueba HTTPS usa `test-executive-daily-operations-consumer.ps1` y `MAXIMO_LAB_EXECUTIVE_DAILY_OPERATIONS_*`.
 
+### Ciclo de una cita de Agenda .77
+
+31/12/2026 · Portal y Administración · Servidor_MONGE. DEC-001 y DEC-002. Base Backend .74 `b623afcf`, rama `codex/mobile-fase3/booking-lifecycle-backend`. El opt-in autónomo `-BookingLifecycle` usa las cuatro operaciones de Agenda ya integradas y su contrato vigente. Se crean dos clientes, tres naves y cuatro cuentas sintéticas. Administración tiene una única pareja acreditada. El titular del cliente B conserva una cita de control.
+
+El callback de Mobile registra una única solicitud sin nave, asigna la franja y aprueba. La ventana verifica los tres eventos, los tres acuses y los dos trabajos canónicos contra la misma cita. Ejecuta solo el trabajo exacto de aprobación tras acreditar al titular solicitante. El trabajo general de alta permanece intacto y sin reservar en la cola privada, porque su selector de destinatarios alcanza a los perfiles internos activos de todo WMS. La segunda fase abre esa cita y marca el único aviso personal. El auditor coteja su vínculo y lectura, la entrega por base de datos, la cita y pareja de control, huellas de almacén vacías, calendario intacto y la cola aislada. El cierre archiva las cuentas y ámbitos sintéticos aun si el callback falla.
+
+SQLite pasó 14 pruebas y 635 aserciones. El foco acredita también el rechazo de un trabajo alterado, sin generar avisos. El ensayo HTTPS/MySQL usa `test-booking-lifecycle-consumer.ps1` en dos fases, `write` y `read`, con entrega intermedia local. La ventana real queda para coordinación.
+
 ### Previsualización del código interno de bulto de Packing .78
 
 31/12/2026 · Almacén · Servidor_MONGE. DEC-001 y DEC-002. Base .76 `dd40983c`; rama `codex/mobile-fase3/packing-barcode-preview-backend`. El detalle Mobile reutilizará el perímetro de etiquetas de Packing y el selector de bulto activo de `PackingStation`. Las barras provendrán del mismo cálculo Code 39 que el SVG de etiqueta Web. Próximo punto: fijar .84, comparar salida Web byte a byte, acreditar denegación de bulto anulado/pareja ajena y diseñar el Plan autónomo de lectura.
