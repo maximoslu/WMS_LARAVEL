@@ -8,6 +8,7 @@ use App\Http\Controllers\Mobile\BookingApprovalController;
 use App\Http\Controllers\Mobile\BookingOperationsController;
 use App\Http\Controllers\Mobile\BookingPlanningController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
+use App\Http\Controllers\Mobile\DispatchDepartureController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
@@ -245,6 +246,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
         ->name('dispatch-loading.lookup');
+    Route::post('/dispatches/{dispatchId}/depart', [DispatchDepartureController::class, 'store'])
+        ->where('dispatchId', '[1-9][0-9]{0,17}')->middleware(['throttle:12,1,mobile-dispatch-departure', MobileBearer::class])
+        ->name('dispatches.departure.store');
     Route::post('/receipts/quarantines/{case}/release', [ReceiptQuarantineReleaseController::class, 'release'])
         ->where('case', '[1-9][0-9]{0,17}')->middleware(['throttle:12,1,mobile-receipt-quarantine-release', MobileBearer::class])
         ->name('receipts.quarantines.release.store');

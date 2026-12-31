@@ -6,6 +6,7 @@ use App\Http\Controllers\Mobile\BlindInventoryStartController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\CountDiscrepanciesController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
+use App\Http\Controllers\Mobile\DispatchDepartureController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\ExecutiveClientDirectoryController;
 use App\Http\Controllers\Mobile\ExecutiveDailyOperationsController;
@@ -104,6 +105,11 @@ Route::get('/bookings/{bookingId}', [BookingAgendaController::class, 'show'])->w
 Route::get('/tasks/dispatch-loading', [DispatchLoadingController::class, 'index'])->name('dispatch-loading.index');
 Route::get('/tasks/dispatch-loading/{manifest}', [DispatchLoadingController::class, 'detail'])
     ->where('manifest', '[1-9][0-9]{0,17}')->name('dispatch-loading.detail');
+Route::get('/dispatches/departure-queue', [DispatchDepartureController::class, 'index'])->name('dispatches.departure.queue');
+Route::get('/dispatches/{dispatchId}/departure-context', [DispatchDepartureController::class, 'context'])
+    ->where('dispatchId', '[1-9][0-9]{0,17}')->name('dispatches.departure.context');
+Route::get('/dispatches/{dispatchId}/departure-operations/{key}', [DispatchDepartureController::class, 'operation'])
+    ->where('dispatchId', '[1-9][0-9]{0,17}')->whereUuid('key')->name('dispatches.departure.operation');
 Route::get('/tasks/packing', [PackingReaderController::class, 'index'])->name('packing.index');
 Route::get('/tasks/packing/{job}/reopen-context', [PackingReopenController::class, 'context'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.reopen.context');

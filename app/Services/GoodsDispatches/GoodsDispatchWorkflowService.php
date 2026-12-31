@@ -24,6 +24,7 @@ use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
 use App\Support\WmsLineType;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -452,11 +453,13 @@ class GoodsDispatchWorkflowService
         ?string $completionMode = null,
         ?string $remainderCloseReason = null,
         ?int $manifestId = null,
+        ?string $correlationId = null,
+        ?Closure $mobileDepartureReview = null,
     ): ?string {
-        $correlationId = $this->audit->correlationId();
+        $correlationId = $this->audit->correlationId($correlationId);
         $issuedDocument = null;
         try {
-            $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $manifestId, $correlationId, &$issuedDocument): array {
+            $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $manifestId, $correlationId, $mobileDepartureReview, &$issuedDocument): array {
                 $this->lockOrder($dispatch);
                 app(StockRotation::class)->lockClient($dispatch);
                 $lockedDispatch = GoodsDispatch::query()
@@ -498,6 +501,7 @@ class GoodsDispatchWorkflowService
                 $merchandiseRequest = $lockedDispatch->merchandiseRequest;
                 $previousRequestStatus = $merchandiseRequest?->status;
                 $isDeparture = in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true);
+                $departureEvidence = $mobileDepartureReview === null ? [] : $mobileDepartureReview($lockedDispatch);
                 $fulfillment = $isDeparture && $merchandiseRequest !== null
                     ? $this->fulfillmentService->summary($merchandiseRequest, $lockedDispatch)
                     : null;
@@ -537,7 +541,11 @@ class GoodsDispatchWorkflowService
                     clientId: $lockedDispatch->client_id,
                     oldValues: ['status' => $previousDispatchStatus],
                     newValues: ['status' => $newStatus, 'stock_applied_at' => $dispatchPayload['stock_applied_at'] ?? null],
+                    metadata: $mobileDepartureReview === null ? [] : $departureEvidence + [
+                        'sent_at' => $lockedDispatch->sent_at->utc()->toIso8601ZuluString(),
+                    ],
                     correlationId: $correlationId,
+                    source: $mobileDepartureReview === null ? 'web' : 'mobile',
                     severity: in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true) ? 'important' : 'info',
                 );
 
