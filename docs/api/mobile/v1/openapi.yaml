@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.43
+  version: 1.8.0-lab.44
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -513,6 +513,65 @@ paths:
       description: Recupera el comprobante de la identidad que autorizó la devolución con la pareja vigente, aunque el expediente haya avanzado.
       responses:
         '200': { $ref: '#/components/responses/MobileReturnAuthorizationReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/arrival-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnArrivalQueue
+      x-mobile-capability: returns.arrive
+      description: Solicitudes anunciadas del portal, autorizadas y pendientes de llegada en una pareja vigente de Almacén. Los filtros cliente y nave se envían juntos cuando se elige pareja.
+      parameters:
+        - { name: clientId, in: query, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' } }
+        - { name: warehouseId, in: query, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200':
+          description: Devoluciones autorizadas con cantidad prevista, número de líneas y precondición vigente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnArrivalPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/arrive:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReturnAuthorizationCase' }
+    post:
+      operationId: recordMobileReturnArrival
+      x-mobile-capability: returns.arrive
+      description: Registra la llegada y abre la inspección de la devolución autorizada. Mantiene pendientes las actuaciones físicas y de inventario. Admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReturnArrivalInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnArrivalReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/arrival-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReturnAuthorizationCase' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileReturnArrivalReceipt
+      x-mobile-capability: returns.arrive
+      description: Recupera el comprobante de la identidad que registró la llegada en la pareja vigente, aunque el expediente haya avanzado.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnArrivalReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/return-requests/operations/{key}:
@@ -2913,6 +2972,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileReturnArrivalReceipt:
+      description: Comprobante de llegada con el paso a inspección registrado en WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReturnArrivalReceipt' }
     MobileReceiptTaskReassignmentReceipt:
       description: Comprobante supervisado de reasignación del responsable de recepción.
       headers:
@@ -4758,6 +4825,28 @@ components:
         clientId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
         warehouseId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
         state: { type: string, const: authorized }
+        requiresClientDecision: { type: boolean }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileReturnArrivalPage:
+      $ref: '#/components/schemas/MobileReturnAuthorizationPage'
+    MobileReturnArrivalInput:
+      type: object
+      required: [precondition, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileReturnArrivalReceipt:
+      type: object
+      required: [operationKey, caseId, clientId, warehouseId, state, requiresClientDecision, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        clientId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
+        state: { type: string, const: inspection }
         requiresClientDecision: { type: boolean }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }

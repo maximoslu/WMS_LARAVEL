@@ -1,5 +1,17 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Registro de llegada de una devolución autorizada
+
+31/12/2026, 03:17 Madrid · MOB-07 · Rama `codex/mobile-fase3/return-arrival` en Servidor_MONGE. Se conservó `e145e14a` y se incorporó el Backend .31 `248d6a83`. Alcance en el contrato .44, cola de solicitudes autorizadas, registro canónico de llegada por Almacén y comprobante recuperable.
+
+DEC-001. Árbol cedido para el incremento, con la base y el producto inicial conservados. La ventana y publicación se coordinan aparte.
+
+DEC-002. Fijar primero el contrato y luego acreditar en SQLite el paso a inspección, los casos denegados, el recibo original y la compatibilidad con la autorización de Administración.
+
+OpenAPI .44 en `ade43e9a`, SHA-256 `b649a2c2b7e463ca139316589a70ebed05a27ac4661cc943e5148c164006f0c8`, con 143 operaciones. `returns.arrive` exige el rol Almacén, la pareja explícita vigente y `WMS_MOBILE_LAB_RETURN_ARRIVAL`. La llegada usa su propio UUID y el evento canónico `arrive`, conserva la decisión de cliente y devuelve el acuse del actor en estado `inspection`. La autorización supervisora conserva su flag, sus permisos y su comprobante.
+
+Foco SQLite 10 pruebas y 344 aserciones. Acredita exclusión de solicitudes sin autorización, de casos Web y de otra pareja, recibo propio tras otra sesión y después del cotejo posterior, revocación del ámbito, una llegada y reversión del cambio de estado si falla el evento. Al registrar la llegada se conservan las líneas, las recepciones y las existencias. Los dobles intentos y los cambios de intención conservan su tratamiento idempotente. Pint conforme.
+
 ## Reasignación supervisora de una tarea de recepción
 
 31/12/2026, 03:09 Madrid · MOB-05 · Rama `codex/mobile-fase3/task-supervisor-reassignment` en Servidor_MONGE. Se conservó el producto `21c80498` y se incorporó el Backend .30 `f3e1c352`. Alcance en el contrato .43 y la verificación de una reasignación supervisora con motivo y comprobante recuperable.
