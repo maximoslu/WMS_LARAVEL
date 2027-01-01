@@ -48,7 +48,10 @@ final class CapacityPlanningTest extends TestCase
         ];
 
         $this->withoutVite()->actingAs($actor)->get(route('capacity-planning.index'))
-            ->assertOk()->assertSee('Planificación logística');
+            ->assertOk()
+            ->assertSee('Planificación logística')
+            ->assertSee('data-navigation-section="management"', false)
+            ->assertSee(route('capacity-planning.index'), false);
         $this->post(route('capacity-planning.store'), $candidate)->assertSessionHasNoErrors();
         $scenario = CapacityScenario::query()->sole();
         [$fits, $fails] = $scenario->projection;
