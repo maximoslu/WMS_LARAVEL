@@ -214,7 +214,7 @@ final class OrderStockSelection
     {
         $selected = $this->variants->hydrateSelections($rows, $client->id, forOrder: true);
         $items = $this->items($client->id)
-            ->whereIn('id', collect($rows)->filter('is_array')->pluck('item_id')->filter(fn ($id) => is_numeric($id)))
+            ->whereIn('id', collect($rows)->filter(fn ($row): bool => is_array($row))->pluck('item_id')->filter(fn ($id) => is_numeric($id)))
             ->get()->keyBy('id');
         $automatic = [];
         foreach ($rows as $row) {
