@@ -413,7 +413,11 @@ function setupTerminal(root) {
         if (focus) {
             let target = node('task-heading');
             if (needsWaveCode) target = node('wave-form').elements.tote;
-            else if (picking) target = node(picking.booked ? 'picking-location' : 'picking-shortage');
+            else if (picking) {
+                if (!picking.booked) target = node('picking-shortage');
+                else if (picking.placement_notice) target = node(picking.fast_label ? 'picking-unit' : 'picking-article');
+                else target = node('picking-location');
+            }
             else if (needsStepCode) target = scan;
             target.focus({preventScroll: true});
             target.scrollIntoView({block: 'nearest'});
@@ -446,7 +450,9 @@ function setupTerminal(root) {
         panel.disabled = !picking;
         if (!picking) return;
         for (const name of ['location', 'article', 'lot', 'unit', 'serials', 'shortage']) node('picking-' + name).value = '';
-        show('picking-location-row', picking.booked);
+        show('picking-location-row', picking.booked && !picking.placement_notice);
+        text('picking-placement-notice', picking.placement_notice ?? '');
+        show('picking-placement-notice', Boolean(picking.placement_notice));
         show('picking-article-row', picking.booked && !picking.fast_label);
         show('picking-lot-row', picking.lot && !picking.fast_label);
         show('picking-quick', picking.fast_label);
@@ -908,7 +914,7 @@ function setupTerminal(root) {
                 const serials = node('picking-serials').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
                 if (serials.length) observations.serials = serials;
             }
-            if (activeTask.step.picking.booked && !observations.location) {
+            if (activeTask.step.picking.booked && !activeTask.step.picking.placement_notice && !observations.location) {
                 text('picking-message', 'Lee el código de ubicación.');
                 node('picking-location').focus();
                 return;

@@ -144,6 +144,19 @@ class GoodsDispatch extends Model
         return $this->warehouse_stock_applied_at !== null;
     }
 
+    public function hasPendingPlacementStock(): bool
+    {
+        if ($this->hasStockApplied() || $this->status === self::STATUS_CANCELLED) {
+            return false;
+        }
+
+        $this->loadMissing(['lines.stockPallet', 'lines.allocations.stockPallet']);
+
+        return $this->lines->contains(fn (GoodsDispatchLine $line) => $line->allocations->isEmpty()
+            ? ($line->stockPallet?->isPendingPlacement() ?? false)
+            : $line->allocations->contains(fn (GoodsDispatchLineAllocation $allocation) => $allocation->stockPallet?->isPendingPlacement() ?? false));
+    }
+
     public function lines(): HasMany
     {
         return $this->hasMany(GoodsDispatchLine::class);

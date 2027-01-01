@@ -26,6 +26,8 @@ final class StockRotationInventory
         $serials = DB::table('stock_serials')->whereIn('stock_pallet_id', $batches->where('serial_tracked', true)->modelKeys())
             ->orderBy('number_key')->when($current, fn ($query) => $query->lockForUpdate())->get(['stock_pallet_id', 'number'])->groupBy('stock_pallet_id');
 
+        $shortages = $this->availability->pendingGuidedShortages(collect($ids));
+
         return $batches->mapWithKeys(fn (StockPallet $batch): array => [$batch->id => [
             'batch' => $batch,
             'physical' => StockPhysicalComposition::fromStockPallet($batch),
@@ -33,17 +35,17 @@ final class StockRotationInventory
             'loads' => $loads->get($batch->id, collect())->where('dispatch_id', '!=', $dispatchId),
             'units' => $units->get($batch->id, collect())->toBase()->keyBy('code'),
             'serials' => $serials->get($batch->id, collect())->pluck('number')->all(),
-            'eligible' => $this->availability->eligibleUnits($batch),
+            'eligible' => $this->availability->eligibleUnits($batch, pendingCount: $shortages->get($batch->id, 0)),
         ]])->all();
     }
 
-    public function batches(GoodsDispatch $dispatch, Collection $itemIds, bool $lock = false): Collection
+    public function batches(GoodsDispatch $dispatch, Collection $itemIds, bool $lock = false, bool $forOrder = false): Collection
     {
         $batches = StockPallet::query()->with(['item', 'location.warehouse'])
-            ->where('client_id', $dispatch->client_id)
             ->whereIn('item_id', $itemIds)
-            ->where('active', true)
-            ->where('stock_category', '!=', StockPallet::CATEGORY_MISC)
+            ->when($forOrder, fn ($query) => $query->eligibleOrderStock($dispatch->client_id),
+                fn ($query) => $query->where('client_id', $dispatch->client_id)
+                    ->where('active', true)->where('stock_category', '!=', StockPallet::CATEGORY_MISC))
             ->orderBy('id')
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get();

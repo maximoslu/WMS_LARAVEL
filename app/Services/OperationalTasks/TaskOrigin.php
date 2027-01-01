@@ -12,7 +12,6 @@ use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
 use App\Models\StockInventorySession;
-use App\Models\StockPallet;
 use App\Models\StockReservationEvent;
 use App\Services\Stock\GuidedPicking;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,11 +67,11 @@ final class TaskOrigin
             }
         } else {
             $observed = $this->movements($origin, $task)->whereNotNull('warehouse_id')->distinct()->pluck('warehouse_id');
-            $locations = $origin instanceof GoodsReceipt
-                ? $origin->loadMissing('lines.location')->lines->pluck('location')
+            $warehouses = $observed->isNotEmpty() ? $observed : ($origin instanceof GoodsReceipt
+                ? $origin->loadMissing('lines.location')->lines->pluck('location.warehouse_id')->filter()
                 : $origin->loadMissing(['lines.stockPallet.location', 'lines.allocations.stockPallet.location'])->lines
-                    ->flatMap(fn ($line) => [$line->stockPallet?->location, ...$line->allocations->map(fn ($allocation) => $allocation->stockPallet?->location)]);
-            $warehouses = $observed->isEmpty() ? $locations->filter()->pluck('warehouse_id') : $observed;
+                    ->flatMap(fn ($line) => [$line->stockPallet?->stockWarehouseId(),
+                        ...$line->allocations->map(fn ($allocation) => $allocation->stockPallet?->stockWarehouseId())])->filter());
             if ($warehouses->contains(fn ($warehouseId) => (int) $warehouseId !== (int) $task->warehouse_id)) {
                 $this->invalid('La nave de la tarea no coincide con las ubicaciones acreditadas del origen.');
             }
@@ -96,19 +95,6 @@ final class TaskOrigin
         return $task->exists
             ? $latest->operational_task_id === $task->id && $latest->continued_from_id !== null && $latest->handed_off_at === null
             : $latest->handed_off_at !== null && ! empty($latest->handoff['pending']);
-    }
-
-    public function requireLocatedDispatchStock(Model $origin): void
-    {
-        if (! $origin instanceof GoodsDispatch || $origin->hasStockApplied()) {
-            return;
-        }
-
-        $origin->loadMissing(['lines.stockPallet', 'lines.allocations.stockPallet']);
-        $batches = $origin->lines->flatMap(fn ($line) => [$line->stockPallet, ...$line->allocations->pluck('stockPallet')]);
-        if ($batches->contains(fn (?StockPallet $batch) => $batch?->isPendingPlacement() ?? false)) {
-            $this->invalid('La salida contiene mercancía pendiente de ubicar. Reubícala en su nave antes de iniciar la preparación.');
-        }
     }
 
     public function validateStep(Model $origin, OperationalTask $task, OperationalTaskStep $step): void

@@ -172,8 +172,8 @@ final class PackingRecipientChecks
 
         $dispatch->loadMissing(['lines.allocations.stockPallet.location', 'lines.stockPallet.location']);
         $warehouses = $dispatch->lines->filter(fn ($line) => $line->loadedUnitsTotal() > 0)->flatMap(
-            fn ($line) => $line->allocations->isEmpty() ? [$line->stockPallet?->location?->warehouse_id]
-                : $line->allocations->map(fn ($allocation) => $allocation->stockPallet?->location?->warehouse_id),
+            fn ($line) => $line->allocations->isEmpty() ? [$line->stockPallet?->stockWarehouseId()]
+                : $line->allocations->map(fn ($allocation) => $allocation->stockPallet?->stockWarehouseId()),
         )->filter()->unique()->diff($jobs->pluck('warehouse_id'));
         foreach ($warehouses as $warehouse) {
             $this->check($this->policy($order, (object) ['warehouse_id' => $warehouse]) === null,

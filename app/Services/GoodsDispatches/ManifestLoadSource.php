@@ -26,7 +26,7 @@ final class ManifestLoadSource
         foreach ($allocations as $allocation) {
             $batch = $allocation->stockPallet;
             if ($batch === null || (int) $batch->client_id !== $dispatch->client_id
-                || (int) $batch->location?->warehouse_id !== $warehouseId) {
+                || (int) $batch->stockWarehouseId() !== $warehouseId) {
                 $this->invalid('Todas las asignaciones del albarán deben pertenecer al cliente y la nave del manifiesto.');
             }
             $batch->assertOutsideReceiptQuarantine();

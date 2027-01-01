@@ -37,7 +37,7 @@
 
     <x-breadcrumbs :items="$breadcrumbs" />
 
-    <div class="order-detail wms-detail-page wms-order-spacing">
+    <div class="order-detail wms-detail-page wms-order-spacing order-detail-compact">
         @if (session('status'))
             <div class="order-alert order-alert--success" role="status">
                 <span class="order-alert-icon" aria-hidden="true">
@@ -69,6 +69,16 @@
         @if ($errors->any())
             <div class="order-alert order-alert--error" role="alert">
                 <div class="order-alert-copy"><p>{{ $errors->first() }}</p></div>
+            </div>
+        @endif
+
+        @if (! $isClient && $detail['progress']['pending_units'] > 0 && (
+            $dispatch?->hasPendingPlacementStock()
+            || $merchandiseRequest->lines->contains(fn ($line) => (int) $line->stockPallet?->quantity_units > 0 && $line->stockPallet->isPendingPlacement())
+            || $reservations->flatten(1)->contains(fn ($entry) => $entry->remaining_units > 0 && $entry->batch?->isPendingPlacement())
+        ))
+            <div class="order-alert" role="status">
+                <div class="order-alert-copy"><p>{{ \App\Models\StockPallet::PENDING_PLACEMENT_NOTICE }}</p></div>
             </div>
         @endif
 
@@ -120,85 +130,60 @@
                 </div>
             </dl>
 
-            @unless ($isClient)
-                <div class="wms-detail-actions order-primary-action">
-                    @if ($canStartLoading)
-                        <form method="POST" action="{{ route('dispatches.requests.generate', $merchandiseRequest) }}">
-                            @csrf
-                            <input type="hidden" name="return_to_request" value="1">
-                            <button type="submit" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</button>
-                        </form>
-                    @elseif ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT
-                        && ($detail['pending_units'] === 0 || $merchandiseRequest->completed_with_shortfall))
-                        <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}">
+            <div class="wms-detail-actions order-header-actions">
+                @unless ($isClient)
+                    <div class="order-primary-action">
+                        @if ($canStartLoading)
+                            <form method="POST" action="{{ route('dispatches.requests.generate', $merchandiseRequest) }}">
+                                @csrf
+                                <input type="hidden" name="return_to_request" value="1">
+                                <button type="submit" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</button>
+                            </form>
+                        @elseif ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT
+                            && ($detail['pending_units'] === 0 || $merchandiseRequest->completed_with_shortfall))
+                            <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="{{ \App\Models\MerchandiseRequest::STATUS_COMPLETED }}">
+                                <button type="submit" class="button-primary compact-button btn-compact" onclick="return confirm('¿Marcar este pedido como completado?')">
+                                    Marcar como completado
+                                </button>
+                            </form>
+                        @elseif ($dispatch)
+                            <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</a>
+                        @endif
+
+                        @if ($dispatch && ($canStartLoading || $dispatch->status === \App\Models\GoodsDispatch::STATUS_SENT
+                            && ($detail['pending_units'] === 0 || $merchandiseRequest->completed_with_shortfall)))
+                            <a href="#order-shipments-title" class="button-secondary compact-button btn-compact">Ver expediciones</a>
+                        @endif
+                    </div>
+                @endunless
+
+                @if ($canCancel)
+                    <div class="order-cancel-action">
+                        <form method="POST" action="{{ route('merchandise-requests.cancel', $merchandiseRequest) }}" onsubmit="return confirm('¿Seguro que quieres cancelar este pedido? Esta acción no se puede deshacer.');">
                             @csrf
                             @method('PATCH')
-                            <input type="hidden" name="status" value="{{ \App\Models\MerchandiseRequest::STATUS_COMPLETED }}">
-                            <button type="submit" class="button-primary compact-button btn-compact" onclick="return confirm('¿Marcar este pedido como completado?')">
-                                Marcar como completado
-                            </button>
+                            <button type="submit" class="button-danger compact-button btn-compact">CANCELAR PEDIDO</button>
                         </form>
-                    @elseif ($dispatch)
-                        <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</a>
-                    @endif
+                    </div>
+                @endif
 
-                    @if ($dispatch && ($canStartLoading || $dispatch->status === \App\Models\GoodsDispatch::STATUS_SENT
-                        && ($detail['pending_units'] === 0 || $merchandiseRequest->completed_with_shortfall)))
-                        <a href="#order-shipments-title" class="button-secondary compact-button btn-compact">Ver expediciones</a>
-                    @endif
-                </div>
-            @endunless
+                @if ($canEditDraft)
+                    <div class="order-primary-action">
+                        <a href="{{ route('merchandise-requests.draft.edit', $merchandiseRequest) }}" class="button-primary compact-button btn-compact">Modificar borrador</a>
+                    </div>
+                @endif
 
-            @if ($canCancel)
-                <div class="wms-detail-actions order-cancel-action">
-                    <form method="POST" action="{{ route('merchandise-requests.cancel', $merchandiseRequest) }}" onsubmit="return confirm('¿Seguro que quieres cancelar este pedido? Esta acción no se puede deshacer.');">
-                        @csrf
-                        @method('PATCH')
-                        <button type="submit" class="button-danger compact-button btn-compact">CANCELAR PEDIDO</button>
-                    </form>
-                </div>
-            @endif
-
-            @if ($canEditDraft)
-                <div class="wms-detail-actions order-primary-action">
-                    <a href="{{ route('merchandise-requests.draft.edit', $merchandiseRequest) }}" class="button-primary compact-button btn-compact">Modificar borrador</a>
-                </div>
-            @endif
-
-            @if ($canEditInternalLines)
-                <div class="wms-detail-actions order-primary-action">
-                    <a href="#editar-lineas-pedido" class="button-secondary compact-button btn-compact">{{ $editLabel }}</a>
-                </div>
-            @endif
-            <div class="wms-detail-actions">
+                @if ($canEditInternalLines)
+                    <div class="order-primary-action">
+                        <a href="#editar-lineas-pedido" class="button-secondary compact-button btn-compact">{{ $editLabel }}</a>
+                    </div>
+                @endif
                 <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'merchandise-requests.index') }}" class="button-secondary compact-button btn-compact">Volver a pedidos</a>
             </div>
         </section>
-
-        @if (filled($merchandiseRequest->notes))
-            <section class="surface-card compact-card wms-flow-card merchandise-request-comments">
-                <div class="wms-section-head">
-                    <div>
-                        <strong>Comentarios del pedido</strong>
-                        <p>{{ $merchandiseRequest->notes }}</p>
-                    </div>
-                </div>
-            </section>
-        @endif
-
-        @php
-            $deliveryDispatch = $merchandiseRequest->openDispatch ?? $merchandiseRequest->dispatch;
-        @endphp
-        @if ($merchandiseRequest->delivery_address_override || $deliveryDispatch?->hasDeliveryAddressOverride())
-            <section class="surface-card compact-card wms-flow-card merchandise-request-comments">
-                <div class="wms-section-head">
-                    <div>
-                        <strong>Dirección de entrega alternativa</strong>
-                        <p>{{ $deliveryDispatch?->effectiveDeliveryAddress() ?: $merchandiseRequest->delivery_address_text }}</p>
-                    </div>
-                </div>
-            </section>
-        @endif
 
         @include('merchandise-requests.operational-summary')
         @include('merchandise-requests.reservations')
@@ -207,6 +192,8 @@
             <div class="order-prep-head">
                 <h3 id="order-lines-title">Líneas del pedido</h3>
             </div>
+
+            @include('merchandise-requests.operational-lines')
 
             @if ($canAddInternalLine)
                 <form
@@ -252,7 +239,7 @@
                                     <input
                                         type="text"
                                         class="auth-input"
-                                        placeholder="Buscar referencia..."
+                                        placeholder="SKU, descripción o código de barras"
                                         autocomplete="off"
                                         data-autocomplete-input
                                     >
@@ -265,7 +252,7 @@
                             </div>
                         </label>
 
-                        <div hidden data-request-selection-preview></div>
+                        @include('merchandise-requests._stock-selector')
 
                         <label class="auth-field wms-quantity-field merchandise-request-entry-quantity">
                             <span data-request-picker-label>Cantidad</span>
@@ -276,7 +263,7 @@
                             Añadir línea
                         </button>
 
-                        <p class="helper-text" data-request-search-feedback>Busca una referencia.</p>
+                        <p class="helper-text" data-request-search-feedback aria-live="polite">Busca una referencia.</p>
                     </section>
 
                     <div class="merchandise-request-hidden-inputs" data-request-hidden-inputs></div>
@@ -385,43 +372,57 @@
                 </form>
             @endif
 
-            @include('merchandise-requests.operational-lines')
         </section>
 
         @include('merchandise-requests._logistics-preparation')
-        @include('merchandise-requests.operational-history')
+        <div class="order-detail-disclosures">
+            @include('merchandise-requests.operational-history')
 
-        @unless ($isClient || $merchandiseRequest->isDraft())
-            <details class="surface-card compact-card order-secondary-actions" open>
-                <summary>
-                    <div>
-                        <strong>Más acciones</strong>
-                        <span>Cambiar el estado del pedido</span>
+            @php($hasAlternativeAddress = $merchandiseRequest->delivery_address_override || $dispatch?->hasDeliveryAddressOverride())
+            @if (filled($merchandiseRequest->notes) || $hasAlternativeAddress)
+                <details class="surface-card compact-card order-detail-disclosure">
+                    <summary>
+                        <strong>Información complementaria</strong>
+                        <small>{{ filled($merchandiseRequest->notes) ? 'Comentarios' : '' }}{{ filled($merchandiseRequest->notes) && $hasAlternativeAddress ? ' · ' : '' }}{{ $hasAlternativeAddress ? 'Dirección alternativa' : '' }}</small>
+                    </summary>
+                    <dl class="order-detail-disclosure-body order-detail-information">
+                        @if (filled($merchandiseRequest->notes))
+                            <dt>Comentarios del pedido</dt>
+                            <dd>{{ $merchandiseRequest->notes }}</dd>
+                        @endif
+                        @if ($hasAlternativeAddress)
+                            <dt>Dirección de entrega alternativa</dt>
+                            <dd>{{ $dispatch?->effectiveDeliveryAddress() ?: $merchandiseRequest->delivery_address_text }}</dd>
+                        @endif
+                    </dl>
+                </details>
+            @endif
+            @unless ($isClient || $merchandiseRequest->isDraft())
+                <details class="surface-card compact-card order-detail-disclosure" @if ($errors->has('status')) open @endif>
+                    <summary>
+                        <strong>Más acciones</strong> <small>Cambiar estado del pedido</small>
+                    </summary>
+
+                    <div class="order-secondary-grid">
+                        <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}" class="wms-action-card">
+                            @csrf
+                            @method('PATCH')
+
+                            <label class="auth-field">
+                                <span>Nuevo estado</span>
+                                <select name="status" class="auth-input">
+                                    @foreach (\App\Models\MerchandiseRequest::statusOptions() as $status => $label)
+                                        <option value="{{ $status }}" @selected($merchandiseRequest->status === $status)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+
+                            <button type="submit" class="button-secondary compact-button btn-compact">Guardar estado</button>
+                        </form>
+
                     </div>
-                </summary>
-
-                <div class="order-secondary-grid">
-                    <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}" class="wms-action-card">
-                        @csrf
-                        @method('PATCH')
-
-                        <strong>Cambiar estado</strong>
-
-                        <label class="auth-field">
-                            <span>Nuevo estado</span>
-                            <select name="status" class="auth-input">
-                                @foreach (\App\Models\MerchandiseRequest::statusOptions() as $status => $label)
-                                    <option value="{{ $status }}" @selected($merchandiseRequest->status === $status)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-
-                        <button type="submit" class="button-secondary compact-button btn-compact">Guardar estado</button>
-                    </form>
-
-                </div>
-            </details>
-        @endunless
-
+                </details>
+            @endunless
+        </div>
     </div>
 @endsection

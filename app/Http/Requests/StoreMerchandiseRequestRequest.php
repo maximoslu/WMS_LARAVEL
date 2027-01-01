@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\MerchandiseRequestServiceLevel;
 use App\Models\Client;
 use App\Models\Role;
-use App\Support\Stock\StockLinePayloadResolver;
+use App\Services\MerchandiseRequests\OrderStockSelection;
 use App\Support\WmsLineType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -100,6 +100,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
                         'box_name' => $payload['box_name'] ?? null,
                         'box_factor' => $payload['box_factor'] ?? null,
                         'stock_pallet_id' => $payload['stock_pallet_id'] ?? null,
+                        'stock_lot' => $payload['stock_lot'] ?? null,
                         'stock_peak_index' => $payload['stock_peak_index'] ?? null,
                         'quantity' => ($payload['quantity'] ?? '') === '' ? null : ($payload['quantity'] ?? null),
                         'destination_location' => trim((string) ($payload['destination_location'] ?? '')) !== ''
@@ -138,6 +139,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
             'lines.*.box_name' => ['nullable', 'string', 'max:80'],
             'lines.*.box_factor' => ['nullable', 'integer', 'min:1'],
             'lines.*.stock_pallet_id' => ['nullable', 'integer'],
+            'lines.*.stock_lot' => ['nullable', 'string', 'max:255'],
             'lines.*.stock_peak_index' => ['nullable', 'integer', 'min:1'],
             'lines.*.quantity' => ['nullable', 'integer', 'min:0'],
             'lines.*.destination_location' => ['nullable', 'string', 'max:255'],
@@ -199,22 +201,10 @@ class StoreMerchandiseRequestRequest extends FormRequest
             return $this->resolvedLines;
         }
 
-        /** @var StockLinePayloadResolver $resolver */
-        $resolver = app(StockLinePayloadResolver::class);
-        $resolved = $resolver->resolve($this->effectiveClientId(), $this->input('lines', []), true, true, forOrder: true, includeBoxes: true);
-
-        $submittedLines = collect($this->input('lines', []))->values();
-        $this->resolvedLines = collect($resolved['lines'])
-            ->map(function (array $line, int $index) use ($submittedLines): array {
-                $line['destination_location'] = $submittedLines->get($index)['destination_location'] ?? null;
-                $line['required_units'] = $this->allowsRequiredUnits()
-                    ? ($submittedLines->get($index)['required_units'] ?? null)
-                    : null;
-                $line['fill_truck'] = filter_var($submittedLines->get($index)['fill_truck'] ?? false, FILTER_VALIDATE_BOOL);
-
-                return $line;
-            })
-            ->all();
+        $resolved = app(OrderStockSelection::class)->resolve(
+            $this->effectiveClientId(), $this->input('lines', []), $this->allowsRequiredUnits(),
+        );
+        $this->resolvedLines = $resolved['lines'];
         $this->resolvedErrors = $resolved['errors'];
 
         return $this->resolvedLines;

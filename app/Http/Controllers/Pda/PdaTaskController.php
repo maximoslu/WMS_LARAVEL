@@ -11,6 +11,7 @@ use App\Models\GuidedPickingLine;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
+use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskCommands;
@@ -375,6 +376,7 @@ class PdaTaskController extends Controller
                     'planned_units' => $line->planned_units, 'booked' => $line->stock_reservation_id !== null,
                     'logistic_unit' => $plan['logistic_unit'] ?? null, 'serials' => ! empty($plan['serials']),
                     'fast_label' => $line->canConfirmByLabel(),
+                    'placement_notice' => ($plan['pending_placement'] ?? false) ? StockPallet::PENDING_PLACEMENT_NOTICE : null,
                     'lot' => ($plan['lot'] ?? LotNormalizer::NO_LOT) !== LotNormalizer::NO_LOT,
                 ],
             ];

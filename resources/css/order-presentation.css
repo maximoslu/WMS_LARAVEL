@@ -177,3 +177,128 @@ body.brand-body.app-shell-body .wms-order-spacing :is(.order-transport-panel, .o
 .wms-order-spacing [data-completion-mode] {
     max-inline-size: 34rem;
 }
+
+/* Ficha del pedido. Las pantallas de alta, preparación y carga conservan su propio espaciado. */
+body.brand-body.app-shell-body .order-detail-compact {
+    --detail-inset: .75rem;
+    --detail-gap: .45rem;
+    gap: .55rem;
+}
+
+.order-detail-compact > * {
+    min-inline-size: 0;
+}
+
+.order-detail-compact .order-header {
+    overflow-wrap: anywhere;
+}
+
+body.brand-body.app-shell-body .order-detail-compact .wms-detail-header-main {
+    padding: .55rem var(--detail-inset) 0;
+}
+
+body.brand-body.app-shell-body .order-detail-compact .wms-detail-meta {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    margin: 0;
+}
+
+body.brand-body.app-shell-body .order-detail-compact .wms-detail-meta .order-meta-item {
+    padding: .4rem var(--detail-inset);
+}
+
+body.brand-body.app-shell-body .order-detail-compact .wms-detail-meta dd {
+    white-space: normal;
+    overflow: visible;
+}
+
+body.brand-body.app-shell-body .order-detail-compact .order-header-actions {
+    justify-content: flex-start;
+}
+
+.order-header-actions > .order-primary-action {
+    display: contents;
+}
+
+.order-header-actions > a:last-child {
+    margin-inline-start: auto;
+}
+
+.order-detail-compact .order-operation-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: var(--detail-gap);
+}
+
+body.brand-body.app-shell-body .order-detail-compact .order-operation-grid > div {
+    padding: .4rem .55rem;
+}
+
+.order-detail-compact .order-operation-grid dd {
+    margin-block-start: .12rem;
+}
+
+.order-detail-compact .order-operation-card > p,
+.order-detail-compact .order-detail-progress {
+    margin: 0;
+}
+
+.order-detail-disclosures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: .55rem;
+    align-items: start;
+}
+
+body.brand-body.app-shell-body .order-detail-compact .order-detail-disclosure {
+    display: block;
+    min-inline-size: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+
+body.brand-body.app-shell-body .order-detail-compact .order-detail-disclosure > summary {
+    padding: .42rem var(--detail-inset);
+    margin: 0;
+    border: 0;
+    color: var(--ops-text);
+    cursor: pointer;
+}
+
+.order-detail-disclosure > summary small {
+    color: var(--ops-muted);
+    font-size: .78rem;
+}
+
+.order-detail-disclosure-body {
+    padding: .5rem var(--detail-inset);
+    border-block-start: 1px solid var(--ops-border);
+    scroll-margin-block-start: 5rem;
+}
+
+.order-detail-information {
+    display: grid;
+    gap: .3rem;
+    margin: 0;
+}
+
+.order-detail-information dt {
+    font-weight: 700;
+}
+
+.order-detail-information dd {
+    margin: 0;
+}
+
+body.brand-body.app-shell-body .order-detail-compact .order-secondary-grid {
+    grid-template-columns: minmax(0, 25rem);
+    padding: .45rem var(--detail-inset);
+}
+
+@media (max-width: 640px) {
+    body.brand-body.app-shell-body .order-detail-compact {
+        --detail-inset: .55rem;
+    }
+
+    .order-header-actions > a:last-child {
+        margin-inline-start: 0;
+    }
+}

@@ -105,8 +105,7 @@ final class GuidedPickingReplan
     {
         return StockPallet::query()->with(['item', 'location.warehouse'])->where('client_id', $order->client_id)
             ->whereIn('item_id', $order->lines()->whereKey($lineIds)->select('item_id'))->where('active', true)
-            ->whereHas('location', fn ($query) => $query->where('warehouse_id', $warehouse)->where('active', true))
-            ->whereNotIn('location_id', DB::table('pilot_location_write_guards')->select('location_id'))
+            ->forGuidedPicking($warehouse)
             ->where(fn ($query) => $query->whereNull('blocked_reason')->orWhere('blocked_reason', 'not like', ReceiptQuarantineCase::BATCH_MARKER.'%'))
             ->orderBy('id');
     }
