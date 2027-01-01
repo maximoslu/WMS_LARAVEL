@@ -16,6 +16,7 @@ use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationUse;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\ShelfLife;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -147,7 +148,7 @@ final class ReturnStock
             'lot' => LotNormalizer::normalize($observed['lot']), 'shelf_life' => $observed['dates'], 'serial_numbers' => $observed['serials'],
             'units_per_pallet' => $observed['units_per_pallet'],
             'pallet_count' => $observed['pallet_count'] ?? 0,
-            ...collect($observed['peaks'] ?? [])->mapWithKeys(fn (int $units, int $index) => ['peak_'.($index + 1) => $units])->all(),
+            ...PeakBreakdown::fromList($observed['peaks'] ?? [], null),
         ]);
         $line->update(['goods_receipt_id' => $receipt->id]);
 

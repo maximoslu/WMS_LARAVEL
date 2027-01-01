@@ -127,7 +127,7 @@ class StockDispatchAllocationService
 
             $stockPallet->quantity_units -= $units;
             foreach (array_keys($selectedPeaks) as $index) {
-                $stockPallet->{'peak_'.$index} = 0;
+                $stockPallet->setPeakQuantity($index, 0);
             }
             $this->decrementWarehousePallets($stockPallet, $loadedPallets + count($selectedPeaks));
             $missingPallets = $missingPartialUnits = 0;
@@ -275,8 +275,7 @@ class StockDispatchAllocationService
                 break;
             }
 
-            $peakField = 'peak_'.$peakIndex;
-            $availableUnits = max(0, (int) $stockPallet->{$peakField});
+            $availableUnits = max(0, $stockPallet->peakQuantity($peakIndex));
             $selectedUnits = max(0, (int) $selectedUnits);
 
             if ($selectedUnits <= 0) {
@@ -284,7 +283,7 @@ class StockDispatchAllocationService
             }
 
             $take = min($remaining, $selectedUnits, $availableUnits);
-            $stockPallet->{$peakField} = $availableUnits - $take;
+            $stockPallet->setPeakQuantity($peakIndex, $availableUnits - $take);
             $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - $take);
             $remaining -= $take;
 
@@ -293,22 +292,21 @@ class StockDispatchAllocationService
             }
         }
 
-        $peakOrder = $this->peakConsumptionOrder($line, array_keys($selectedPeakUnitsByIndex));
+        $peakOrder = $this->peakConsumptionOrder($stockPallet, $line, array_keys($selectedPeakUnitsByIndex));
 
         foreach ($peakOrder as $peakIndex) {
             if ($remaining <= 0) {
                 break;
             }
 
-            $peakField = 'peak_'.$peakIndex;
-            $availableUnits = max(0, (int) $stockPallet->{$peakField});
+            $availableUnits = max(0, $stockPallet->peakQuantity($peakIndex));
 
             if ($availableUnits <= 0) {
                 continue;
             }
 
             $take = min($remaining, $availableUnits);
-            $stockPallet->{$peakField} = $availableUnits - $take;
+            $stockPallet->setPeakQuantity($peakIndex, $availableUnits - $take);
             $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - $take);
             $remaining -= $take;
 
@@ -336,7 +334,7 @@ class StockDispatchAllocationService
             $breakableFullPallets--;
 
             if ($take < $unitsPerPallet) {
-                $this->storeBrokenPalletRemainder($stockPallet, $line, $unitsPerPallet - $take);
+                $this->storeBrokenPalletRemainder($stockPallet, $unitsPerPallet - $take);
             } else {
                 $warehousePalletsRemoved++;
             }
@@ -744,9 +742,9 @@ class StockDispatchAllocationService
      * @param  list<int>  $excludedPeakIndexes
      * @return list<int>
      */
-    private function peakConsumptionOrder(GoodsDispatchLine $line, array $excludedPeakIndexes = []): array
+    private function peakConsumptionOrder(StockPallet $stockPallet, GoodsDispatchLine $line, array $excludedPeakIndexes = []): array
     {
-        $indexes = array_values(array_diff(range(1, StockPallet::MAX_PEAK_COLUMNS), $excludedPeakIndexes));
+        $indexes = array_values(array_diff(array_keys($stockPallet->peakPositions()), $excludedPeakIndexes));
 
         if ($line->stock_peak_index === null) {
             return $indexes;
@@ -755,24 +753,16 @@ class StockDispatchAllocationService
         return array_values(array_unique([(int) $line->stock_peak_index, ...$indexes]));
     }
 
-    private function storeBrokenPalletRemainder(StockPallet $stockPallet, GoodsDispatchLine $line, int $remainingUnits): void
+    private function storeBrokenPalletRemainder(StockPallet $stockPallet, int $remainingUnits): void
     {
         if ($remainingUnits <= 0) {
             return;
         }
 
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakIndex) {
-            $field = 'peak_'.$peakIndex;
-
-            if ((int) ($stockPallet->{$field} ?? 0) > 0) {
-                continue;
-            }
-
-            $stockPallet->{$field} = $remainingUnits;
-
-            return;
+        $position = 1;
+        while ($stockPallet->peakQuantity($position) > 0) {
+            $position++;
         }
-
-        throw $this->insufficientStockError($line);
+        $stockPallet->setPeakQuantity($position, $remainingUnits);
     }
 }

@@ -19,8 +19,7 @@
         $singleStockPalletWithStock = $stockPalletsWithStock->count() === 1 ? $stockPalletsWithStock->first() : null;
         $summaryStockPallet = $isNewBatchRequest ? null : ($selectedStockPallet ?? $singleStockPalletWithStock ?? $singleStockPallet);
         $summaryPeakValues = $summaryStockPallet
-            ? collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $peakNumber): int => (int) ($summaryStockPallet->{'peak_'.$peakNumber} ?? 0))
+            ? collect($summaryStockPallet->peakPositions())
                 ->filter(fn (int $peak): bool => $peak > 0)
                 ->values()
             : collect();
@@ -38,7 +37,6 @@
             ->filter(fn ($peak) => $peak !== null && $peak !== '')
             ->values()
             ->all();
-        $maxPeakColumns = \App\Models\StockPallet::MAX_PEAK_COLUMNS;
     @endphp
 
     <x-breadcrumbs :items="$breadcrumbs" />
@@ -194,8 +192,7 @@
                                     <option value="">Selecciona la partida concreta</option>
                                     @foreach ($stockPallets as $stockPallet)
                                         @php
-                                            $peakUnits = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
-                                                ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
+                                            $peakUnits = array_sum($stockPallet->peakPositions());
                                         @endphp
                                         <option value="{{ $stockPallet->id }}" @selected((string) old('stock_pallet_id', $filters['stock_pallet_id']) === (string) $stockPallet->id)>
                                             {{ number_format((int) $stockPallet->full_pallets, 0, ',', '.') }} palés · {{ number_format($peakUnits, 0, ',', '.') }} uds en picos · {{ number_format((int) $stockPallet->quantity_units, 0, ',', '.') }} uds · Lote {{ $stockPallet->lot ?: 'NO LOTE' }} · {{ $stockPallet->pickingLocationLabel() ?? 'Sin ubicación' }}
@@ -445,7 +442,6 @@
             const peakLabel = breakdown.querySelector('[data-adjustment-peak-label]');
             const palletLabel = breakdown.querySelector('[data-adjustment-pallet-label]');
             const format = new Intl.NumberFormat('es-ES');
-            const maxPeaks = {{ $maxPeakColumns }};
 
             const selectedAction = () => actionInputs.find((input) => input.checked)?.value ?? 'add';
             const selectedMode = () => modeInputs.find((input) => input.checked)?.value ?? 'existing';
@@ -506,7 +502,6 @@
             };
 
             const addPeak = (value = '') => {
-                if (peakList.children.length >= maxPeaks) return;
 
                 const row = document.createElement('div');
                 row.className = 'wms-adjustment-peak-row';

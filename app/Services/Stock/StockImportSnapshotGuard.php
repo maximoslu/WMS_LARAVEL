@@ -48,9 +48,7 @@ class StockImportSnapshotGuard
                 $referenceTotals[$skuKey]['warehouse_pallets'] += $warehousePallets;
             }
 
-            $peaks = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $number): int => (int) ($stock->{'peak_'.$number} ?? 0))
-                ->all();
+            $peaks = $stock->peakSnapshot();
             $identityKey = $this->identityKey([
                 'sku' => $sku,
                 'lot' => $stock->lot,

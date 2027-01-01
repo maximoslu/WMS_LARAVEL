@@ -34,13 +34,7 @@ final readonly class StockPhysicalComposition
         $identity = StockBatchIdentity::fromStockPallet($batch);
         $units = (int) $batch->quantity_units;
         $fullPallets = (int) $batch->full_pallets;
-        $peaks = [];
-        for ($slot = 1; $slot <= StockPallet::MAX_PEAK_COLUMNS; $slot++) {
-            $quantity = (int) $batch->{'peak_'.$slot};
-            if ($quantity !== 0) {
-                $peaks[$slot] = $quantity;
-            }
-        }
+        $peaks = $batch->peakPositions();
 
         $reference = hash('sha256', json_encode([
             'version' => 1,

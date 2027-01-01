@@ -32,6 +32,7 @@ use App\Services\Locations\LocationIntegrityService;
 use App\Services\Returns\ReturnAccess;
 use App\Services\Stock\StockSerials;
 use App\Support\OperationalTable;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\ShelfLife;
 use App\Support\TodayDashboard;
 use App\Support\TransportMode;
@@ -909,8 +910,8 @@ class GoodsReceiptController extends Controller
                     'physical_pallet_count' => $line->physical_pallet_count,
                     'observed_pallet_count' => $line->observed_pallet_count,
                     'pico_units' => $line->pico_units,
-                    ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))
-                        ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $line->{'peak_'.$number}])
+                    ...collect($line->peakPositions())
+                        ->mapWithKeys(fn (int $units, int $number): array => ['peak_'.$number => $units])
                         ->all(),
                     'location_id' => $line->location_id,
                     'unlocated_warehouse_id' => $line->unlocated_warehouse_id,
@@ -932,16 +933,6 @@ class GoodsReceiptController extends Controller
             'units_per_pallet' => null,
             'pallet_count' => null,
             'pico_units' => null,
-            'peak_1' => null,
-            'peak_2' => null,
-            'peak_3' => null,
-            'peak_4' => null,
-            'peak_5' => null,
-            'peak_6' => null,
-            'peak_7' => null,
-            'peak_8' => null,
-            'peak_9' => null,
-            'peak_10' => null,
             'location_id' => null,
         ]];
     }
@@ -971,9 +962,10 @@ class GoodsReceiptController extends Controller
                 'physical_pallet_count' => $line['physical_pallet_count'] ?? null,
                 'observed_pallet_count' => $line['observed_pallet_count'] ?? null,
                 'pico_units' => $line['pico_units'] ?? null,
-                ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))
-                    ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $line['peak_'.$number] ?? null])
-                    ->all(),
+                ...PeakBreakdown::attributes(collect($line)
+                    ->filter(fn (mixed $value, string $key): bool => str_starts_with($key, 'peak_') && $value !== null)
+                    ->mapWithKeys(fn (mixed $value, string $key): array => [(int) substr($key, 5) => (int) $value])
+                    ->all(), null),
                 'location_id' => $line['location_id'] ?? null,
                 'unlocated_warehouse_id' => $line['unlocated_warehouse_id'] ?? null,
             ]);

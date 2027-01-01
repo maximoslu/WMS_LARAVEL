@@ -166,8 +166,7 @@ class StockBatchRelocationService
         $movedUnits = $loose ? $requestedUnits : $requestedPallets * $unitsPerPallet;
         $sourcePallets = $loose ? null : $this->operationalCapacity->stockLoad($stockPallet)->pallets;
         $remainingUnits = (int) $stockPallet->quantity_units - $movedUnits;
-        $peakUnits = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
+        $peakUnits = array_sum($stockPallet->peakPositions());
 
         if ($remainingUnits < $peakUnits) {
             throw ValidationException::withMessages([
@@ -340,10 +339,6 @@ class StockBatchRelocationService
             'warehouse_pallets' => null,
             'active' => true,
         ];
-
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $attributes['peak_'.$peakNumber] = 0;
-        }
 
         $stock = new StockPallet($attributes);
         $stock->setPalletCountEvidence($evidenced);

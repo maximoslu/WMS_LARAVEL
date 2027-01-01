@@ -8375,40 +8375,20 @@ body.brand-body.app-shell-body .goods-receipt-workbench {
     line-height: 1.55;
 }
 
-.stock-peak-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    gap: 0.75rem;
+.stock-peak-detail {
+    min-inline-size: 0;
 }
 
-.stock-peak-card {
-    display: grid;
-    gap: 0.25rem;
-    padding: 0.8rem 0.85rem;
-    border: 1px solid rgba(24, 37, 50, 0.08);
-    border-radius: 12px;
-    background: rgba(248, 250, 252, 0.88);
-}
-
-.stock-peak-card span {
-    color: #70818e;
-    font-size: 0.76rem;
+.stock-peak-detail summary {
+    cursor: pointer;
     font-weight: 700;
 }
 
-.stock-peak-card strong {
-    color: #8d99a3;
-    font-size: 0.94rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.stock-peak-card.is-active {
-    border-color: rgba(138, 90, 23, 0.16);
-    background: linear-gradient(180deg, rgba(255, 193, 92, 0.14), rgba(255, 255, 255, 0.96));
-}
-
-.stock-peak-card.is-active strong {
-    color: var(--brand-slate-dark);
+.stock-peak-detail .stock-client-peak-list {
+    list-style: none;
+    padding-inline-start: 0;
+    margin-block: 0.4rem 0;
+    overflow-wrap: anywhere;
 }
 
 .stock-detail-toggle[aria-expanded='true'] {

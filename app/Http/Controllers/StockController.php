@@ -77,7 +77,6 @@ class StockController extends Controller
         $overview = $this->overviewBuilder->build($user, $listFilters);
         $user?->loadMissing('client');
         $canFilterClients = $user?->canAccessRole(Role::ALMACEN) === true;
-        $canPlanCapacity = $user?->canAccessRole(Role::ADMINISTRACION) === true;
         $canAdjustStock = $user?->canAccessRole(Role::SUPERADMIN) === true;
         $canSeeStorageOccupancy = ! $isClient || (bool) ($user?->client?->show_storage_occupancy_to_client ?? false);
         $canSeeStockTotal = ! $isClient || (bool) ($user?->client?->show_stock_total_to_client ?? false);
@@ -110,7 +109,6 @@ class StockController extends Controller
             'isClient' => $isClient,
             'availabilityFilters' => StockOverviewBuilder::CLIENT_AVAILABILITY_FILTERS,
             'canFilterClients' => $canFilterClients,
-            'canPlanCapacity' => $canPlanCapacity,
             'canAdjustStock' => $canAdjustStock,
             'canSeeStorageOccupancy' => $canSeeStorageOccupancy,
             'canSeeStockTotal' => $canSeeStockTotal,

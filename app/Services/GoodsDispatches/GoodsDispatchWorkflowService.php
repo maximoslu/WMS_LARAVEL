@@ -384,9 +384,11 @@ class GoodsDispatchWorkflowService
             $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - (int) $movement->units_delta);
             $stockPallet->warehouse_pallets = (float) ($stockPallet->warehouse_pallets ?? 0) - (float) $movement->warehouse_pallets_delta;
 
-            foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakIndex) {
-                $delta = (int) (($movement->peaks_delta ?? [])[$peakIndex - 1] ?? 0);
-                $stockPallet->{'peak_'.$peakIndex} = max(0, (int) $stockPallet->{'peak_'.$peakIndex} - $delta);
+            foreach ($movement->peaks_delta ?? [] as $offset => $delta) {
+                if ((int) $delta !== 0) {
+                    $position = $offset + 1;
+                    $stockPallet->setPeakQuantity($position, max(0, $stockPallet->peakQuantity($position) - (int) $delta));
+                }
             }
 
             $stockPallet->save();

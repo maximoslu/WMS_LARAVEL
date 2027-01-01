@@ -507,6 +507,25 @@ return [
             ],
         ],
         [
+            'key' => 'management',
+            'title' => 'Gestión',
+            'summary' => 'Planificación y análisis logístico.',
+            'minimum_role' => 'administracion',
+            'children' => [
+                [
+                    'key' => 'capacity-planning',
+                    'route' => 'capacity-planning.index',
+                    'path' => '/planificacion-capacidad',
+                    'title' => 'Planificación logística',
+                    'icon' => 'operations',
+                    'summary' => 'Simula incorporaciones, capacidad por nave y necesidades de recursos.',
+                    'minimum_role' => 'administracion',
+                    'status' => 'ready',
+                    'active_patterns' => ['capacity-planning.*'],
+                ],
+            ],
+        ],
+        [
             'key' => 'clients',
             'title' => 'Clientes',
             'summary' => 'Configuración de clientes.',

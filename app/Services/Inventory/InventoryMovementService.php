@@ -55,9 +55,7 @@ class InventoryMovementService
             'units' => (int) $stockPallet->quantity_units,
             'full_pallets' => (int) $stockPallet->full_pallets,
             'warehouse_pallets' => (float) ($stockPallet->warehouse_pallets ?? 0),
-            'peaks' => collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $index): int => (int) ($stockPallet->{'peak_'.$index} ?? 0))
-                ->all(),
+            'peaks' => $stockPallet->peakSnapshot(),
             'active' => (bool) $stockPallet->active,
             'status' => $stockPallet->status,
             'stock_category' => $stockPallet->stock_category,

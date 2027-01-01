@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Enums\MerchandiseManagementMode;
+use App\Models\Concerns\HasPeakBreakdown;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockReservations;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\ShelfLife;
 use App\Support\Stock\StockBatchCalculator;
 use Database\Factories\StockPalletFactory;
@@ -21,6 +23,8 @@ class StockPallet extends Model
 {
     /** @use HasFactory<StockPalletFactory> */
     use HasFactory;
+
+    use HasPeakBreakdown;
 
     public const MAX_PEAK_COLUMNS = 10;
 
@@ -67,6 +71,7 @@ class StockPallet extends Model
         'peak_8',
         'peak_9',
         'peak_10',
+        'additional_peaks',
         'received_at',
         'imported_at',
         'status',
@@ -98,6 +103,7 @@ class StockPallet extends Model
             'peak_8' => 'integer',
             'peak_9' => 'integer',
             'peak_10' => 'integer',
+            'additional_peaks' => 'array',
             'received_at' => 'date',
             'imported_at' => 'datetime',
             'active' => 'boolean',
@@ -153,7 +159,7 @@ class StockPallet extends Model
                 ? $stockPallet->stock_category
                 : self::CATEGORY_IN_USE;
 
-            $explicitPeaks = self::explicitPeaks($stockPallet);
+            $explicitPeaks = array_filter($stockPallet->peakPositions(), fn (int $units): bool => $units > 0);
             $declaredWarehousePallets = $stockPallet->warehouse_pallets;
 
             if ((int) $stockPallet->units_per_pallet > 0 && (int) $stockPallet->quantity_units >= 0) {
@@ -164,9 +170,7 @@ class StockPallet extends Model
                     $stockPallet->full_pallets = intdiv($remainingUnits, (int) $stockPallet->units_per_pallet);
                     $stockPallet->peaks_count = count(array_filter($explicitPeaks, fn (int $value): bool => $value > 0));
 
-                    foreach (range(1, self::MAX_PEAK_COLUMNS) as $peakNumber) {
-                        $stockPallet->{'peak_'.$peakNumber} = $explicitPeaks[$peakNumber] ?? 0;
-                    }
+                    $stockPallet->fill(PeakBreakdown::attributes($explicitPeaks));
                 } else {
                     $breakdown = StockBatchCalculator::calculateBreakdown(
                         (int) $stockPallet->quantity_units,
@@ -187,9 +191,7 @@ class StockPallet extends Model
                 $stockPallet->full_pallets = max(0, (int) $stockPallet->full_pallets);
                 $stockPallet->peaks_count = count(array_filter($explicitPeaks, fn (int $value): bool => $value > 0));
 
-                foreach (range(1, self::MAX_PEAK_COLUMNS) as $peakNumber) {
-                    $stockPallet->{'peak_'.$peakNumber} = $explicitPeaks[$peakNumber] ?? 0;
-                }
+                $stockPallet->fill(PeakBreakdown::attributes($explicitPeaks));
             } else {
                 $stockPallet->full_pallets = 0;
                 $stockPallet->peaks_count = 0;
@@ -204,7 +206,7 @@ class StockPallet extends Model
             }
 
             if ($stockPallet->pallet_count_evidenced && ($stockPallet->evidencedPallets() === null
-                || (! $stockPallet->palletEvidenceProvided && $stockPallet->isDirty(['quantity_units', 'units_per_pallet', 'full_pallets', 'peaks_count', 'warehouse_pallets',
+                || (! $stockPallet->palletEvidenceProvided && $stockPallet->isDirty(['quantity_units', 'units_per_pallet', 'full_pallets', 'peaks_count', 'warehouse_pallets', 'additional_peaks',
                     ...array_map(fn (int $number): string => 'peak_'.$number, range(1, self::MAX_PEAK_COLUMNS))])))) {
                 $stockPallet->pallet_count_evidenced = false;
             }
@@ -473,23 +475,5 @@ class StockPallet extends Model
             ->withPhysicalStock()
             ->whereIn('stock_category', [self::CATEGORY_IN_USE, self::CATEGORY_BLOCKED])
             ->whereHas('item', fn (Builder $itemQuery) => $itemQuery->whereRaw("SUBSTR(sku, 1, 1) <> '_'"));
-    }
-
-    /**
-     * @return array<int, int>
-     */
-    private static function explicitPeaks(self $stockPallet): array
-    {
-        $peaks = [];
-
-        foreach (range(1, self::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $value = max(0, (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
-
-            if ($value > 0) {
-                $peaks[$peakNumber] = $value;
-            }
-        }
-
-        return $peaks;
     }
 }

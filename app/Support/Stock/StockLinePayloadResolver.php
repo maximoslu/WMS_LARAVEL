@@ -276,13 +276,13 @@ class StockLinePayloadResolver
                     continue;
                 }
 
-                if ($stockPeakIndex === null || $stockPeakIndex < 1 || $stockPeakIndex > StockPallet::MAX_PEAK_COLUMNS) {
+                if ($stockPeakIndex === null || $stockPeakIndex < 1) {
                     $errors["lines.$rowKey.stock_peak_index"] = 'El pico seleccionado no es válido.';
 
                     continue;
                 }
 
-                $unitsPerPeak = max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0));
+                $unitsPerPeak = max(0, $stockPallet->peakQuantity($stockPeakIndex));
 
                 if ($unitsPerPeak <= 0) {
                     $errors["lines.$rowKey.stock_peak_index"] = 'El pico seleccionado ya no está disponible.';

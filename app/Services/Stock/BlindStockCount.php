@@ -415,7 +415,7 @@ class BlindStockCount
             'signature' => hash('sha256', json_encode([
                 StockBatchIdentity::fromStockPallet($batch)->hash(), $batch->active, $batch->pallet_code,
                 $batch->quantity_units, $batch->full_pallets, (string) $batch->warehouse_pallets,
-                collect(range(1, StockPallet::MAX_PEAK_COLUMNS))->map(fn (int $i) => (int) $batch->{'peak_'.$i}),
+                collect($batch->peakPositions()),
                 $locationIdentity,
                 $movement?->id, $units, ...($registered === null ? [] : [$registered]),
             ], JSON_THROW_ON_ERROR)),

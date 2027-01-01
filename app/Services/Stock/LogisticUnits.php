@@ -143,24 +143,25 @@ final class LogisticUnits
                 $this->invalid('Las series de la primera parte deben coincidir con las unidades que separas.');
             }
 
-            $slots = array_values(array_filter(range(1, StockPallet::MAX_PEAK_COLUMNS),
-                fn (int $slot) => $slot === $piece['slot'] || (int) $batch->{'peak_'.$slot} === 0));
-            if (count($slots) < 2) {
-                $this->invalid('No hay dos posiciones de pico disponibles para separar la unidad.');
+            $slots = [];
+            for ($slot = 1; count($slots) < 2; $slot++) {
+                if ($slot === $piece['slot'] || $batch->peakQuantity($slot) === 0) {
+                    $slots[] = $slot;
+                }
             }
 
             $ledger = app(InventoryMovementService::class);
             $before = $ledger->snapshot($batch);
             $source->update(['status' => LogisticUnit::RETIRED]);
             if ($piece['slot'] > 0) {
-                $batch->{'peak_'.$piece['slot']} = 0;
+                $batch->setPeakQuantity($piece['slot'], 0);
             }
             $parts = [
                 ['slot' => $slots[0], 'quantity' => $firstQuantity, 'serials' => $series->only($keys)->values()->all()],
                 ['slot' => $slots[1], 'quantity' => $piece['quantity'] - $firstQuantity, 'serials' => $series->except($keys)->values()->all()],
             ];
             foreach ($parts as $part) {
-                $batch->{'peak_'.$part['slot']} = $part['quantity'];
+                $batch->setPeakQuantity($part['slot'], $part['quantity']);
             }
             $batch->save();
             $destinations = new Collection;

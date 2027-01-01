@@ -175,7 +175,7 @@ class StockVariantCatalog
                         ? $this->buildBoxVariant($item, $stockPallet, $balance, $box)
                         : null,
                     $lineType === WmsLineType::UNIT => $this->buildUnitVariant($item, $stockPallet, $balance, $forOrder && $stockPalletId === null && $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units),
-                    $lineType === WmsLineType::PEAK && $stockPallet instanceof StockPallet && $stockPeakIndex !== null => $this->buildPeakVariant($item, $stockPallet, $stockPeakIndex, max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0)), $balance),
+                    $lineType === WmsLineType::PEAK && $stockPallet instanceof StockPallet && $stockPeakIndex !== null => $this->buildPeakVariant($item, $stockPallet, $stockPeakIndex, max(0, $stockPallet->peakQuantity($stockPeakIndex)), $balance),
                     $lineType === WmsLineType::PALLET && $stockPallet instanceof StockPallet => $this->buildPalletVariant($item, $stockPallet, $balance),
                     default => $this->buildFallbackVariant($item),
                 };
@@ -255,8 +255,7 @@ class StockVariantCatalog
                 $variants->push($this->buildPalletVariant($item, $stockPallet, $balance));
             }
 
-            foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakIndex) {
-                $peakUnits = max(0, (int) ($stockPallet->{'peak_'.$peakIndex} ?? 0));
+            foreach ($stockPallet->peakPositions() as $peakIndex => $peakUnits) {
 
                 if ($peakUnits <= 0) {
                     continue;
@@ -275,13 +274,7 @@ class StockVariantCatalog
             return true;
         }
 
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakIndex) {
-            if ((int) ($stockPallet->{'peak_'.$peakIndex} ?? 0) > 0) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->countAvailablePeaks($stockPallet) > 0;
     }
 
     /**
@@ -484,15 +477,7 @@ class StockVariantCatalog
 
     private function countAvailablePeaks(StockPallet $stockPallet): int
     {
-        $count = 0;
-
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakIndex) {
-            if ((int) ($stockPallet->{'peak_'.$peakIndex} ?? 0) > 0) {
-                $count++;
-            }
-        }
-
-        return $count;
+        return count(array_filter($stockPallet->peakPositions(), fn (int $units): bool => $units > 0));
     }
 
     private function variantKey(string $lineType, int $itemId, ?int $stockPalletId = null, ?int $stockPeakIndex = null): string

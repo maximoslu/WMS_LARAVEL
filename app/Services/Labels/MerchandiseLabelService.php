@@ -152,8 +152,7 @@ class MerchandiseLabelService
      */
     private function stockPeakUnits(StockPallet $stockPallet): array
     {
-        $peaks = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->map(fn (int $number): int => (int) ($stockPallet->{'peak_'.$number} ?? 0))
+        $peaks = collect($stockPallet->peakPositions())
             ->filter(fn (int $units): bool => $units > 0)
             ->values()
             ->all();

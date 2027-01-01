@@ -34,7 +34,7 @@
             ? array_values($allocationRows)
             : [['location_id' => null, 'pallets' => 1]];
         $summaryPeakUnits = $summaryStockPallet
-            ? collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))->sum(fn (int $peakNumber): int => (int) ($summaryStockPallet->{'peak_'.$peakNumber} ?? 0))
+            ? array_sum($summaryStockPallet->peakPositions())
             : 0;
     @endphp
 
@@ -220,8 +220,7 @@
                         @php
                             $radioId = 'stock_pallet_'.$stockPallet->id;
                             $isSelected = (string) old('stock_pallet_id', $filters['stock_pallet_id'] ?? $singleStockPallet?->id) === (string) $stockPallet->id;
-                            $peakUnits = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
-                                ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
+                            $peakUnits = array_sum($stockPallet->peakPositions());
                         @endphp
 
                         <label class="wms-relocation-batch" for="{{ $radioId }}">

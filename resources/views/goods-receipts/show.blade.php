@@ -333,8 +333,7 @@
                                 <td>{{ number_format($stockPallet->full_pallets ?? 0, 0, ',', '.') }}</td>
                                 <td>{{ number_format($stockPallet->peaks_count ?? 0, 0, ',', '.') }}</td>
                                 <td>
-                                    {{ collect(range(1, 10))
-                                        ->map(fn (int $number): int => (int) ($stockPallet->{'peak_'.$number} ?? 0))
+                                    {{ collect($stockPallet->peakPositions())
                                         ->filter()
                                         ->map(fn (int $peak): string => number_format($peak, 0, ',', '.'))
                                         ->implode(' + ') ?: '-' }}

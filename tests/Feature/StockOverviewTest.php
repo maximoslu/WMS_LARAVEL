@@ -79,17 +79,17 @@ class StockOverviewTest extends TestCase
 
         try {
             $this->actingAs($operator)->get(route('stock.index', ['per_page' => 25]))
-                ->assertOk()->assertSeeText('Sacar etiqueta')->assertDontSeeText('Planificar capacidad');
+                ->assertOk()->assertSeeText('Sacar etiqueta')->assertDontSeeText('Planificación logística');
             $roleQueries = $countRoleQueries();
             $this->assertGreaterThan(0, $roleQueries);
 
             DB::flushQueryLog();
             $this->get(route('stock.index', ['per_page' => 50]))
-                ->assertOk()->assertSeeText('Sacar etiqueta')->assertDontSeeText('Planificar capacidad');
+                ->assertOk()->assertSeeText('Sacar etiqueta')->assertDontSeeText('Planificación logística');
             $this->assertSame($roleQueries, $countRoleQueries());
 
             $this->actingAs($admin)->get(route('stock.index', ['per_page' => 50]))
-                ->assertOk()->assertSeeText('Planificar capacidad');
+                ->assertOk()->assertSeeText('Planificación logística');
         } finally {
             DB::disableQueryLog();
         }
@@ -2010,8 +2010,9 @@ class StockOverviewTest extends TestCase
             ->assertSee('<th class="stock-table-center">Picos</th>', false)
             ->assertDontSee('<th>Pico 1</th>', false)
             ->assertDontSee('<th>Pico 10</th>', false)
-            ->assertSee('Distribucion de picos')
+            ->assertSee('stock-peak-detail')
             ->assertSee('Pico 1')
+            ->assertDontSee('Pico 2:')
             ->assertSee('400');
     }
 

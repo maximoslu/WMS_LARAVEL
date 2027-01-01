@@ -352,7 +352,8 @@ class StockRelocationController extends Controller
                 $scope
                     ->where('quantity_units', '>', 0)
                     ->orWhere('full_pallets', '>', 0)
-                    ->orWhere('warehouse_pallets', '>', 0);
+                    ->orWhere('warehouse_pallets', '>', 0)
+                    ->orWhereNotNull('additional_peaks');
 
                 foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
                     $scope->orWhere('peak_'.$peakNumber, '>', 0);

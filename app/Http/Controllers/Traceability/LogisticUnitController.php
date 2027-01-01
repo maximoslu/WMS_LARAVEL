@@ -32,7 +32,7 @@ class LogisticUnitController extends Controller
         $data = $request->validate([
             'operation_key' => ['required', 'uuid'],
             'composition_reference' => ['required', 'regex:/\A[0-9a-f]{64}\z/'],
-            'slot' => ['required', 'integer', 'min:0', 'max:'.StockPallet::MAX_PEAK_COLUMNS],
+            'slot' => ['required', 'integer', 'min:0'],
             'serials' => ['nullable', 'string', 'max:120000'],
             'observed' => ['accepted'],
         ]);

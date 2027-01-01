@@ -3,7 +3,6 @@
 namespace App\Services\Returns;
 
 use App\Models\GoodsDispatch;
-use App\Models\GoodsReceiptLine;
 use App\Models\ReturnCase;
 use App\Models\ReturnLine;
 use App\Models\Role;
@@ -205,8 +204,8 @@ final class ReturnWorkflow
         $capacity = isset($data['units_per_pallet']) ? (int) $data['units_per_pallet'] : null;
         $pallets = isset($data['pallet_count']) ? (int) $data['pallet_count'] : null;
         $raw = preg_split('/[\s,]+/', trim($data['peak_quantities'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
-        if ($raw === false || count($raw) > GoodsReceiptLine::MAX_PEAK_COLUMNS) {
-            $this->fail('Indica hasta diez picos de la partida.');
+        if ($raw === false) {
+            $this->fail('Revisa las cantidades de los picos de la partida.');
         }
 
         $peaks = [];

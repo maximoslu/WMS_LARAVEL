@@ -69,13 +69,14 @@ class StockRelocationTest extends TestCase
             'full_pallets' => 2,
             'peaks_count' => 1,
             'warehouse_pallets' => 3,
-            'peak_1' => 500,
+            'peak_1' => 200,
+            'additional_peaks' => [11 => 100, 25 => 200],
             'stock_category' => StockPallet::CATEGORY_BLOCKED,
             'status' => StockPallet::STATUS_BLOCKED,
         ]);
         $before = $stockPallet->only([
             'client_id', 'item_id', 'lot', 'quantity_units', 'units_per_pallet', 'full_pallets',
-            'peaks_count', 'warehouse_pallets', 'peak_1', 'stock_category', 'status', 'active',
+            'peaks_count', 'warehouse_pallets', 'peak_1', 'additional_peaks', 'stock_category', 'status', 'active',
         ]);
 
         $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
@@ -106,6 +107,8 @@ class StockRelocationTest extends TestCase
         $this->assertSame($destination->id, $movement->to_location_id);
         $this->assertSame(0, $movement->units_delta);
         $this->assertSame(0, $movement->full_pallets_delta);
+        $this->assertSame([1 => 200, 11 => 100, 25 => 200], $fresh->peakPositions());
+        $this->assertSame(200, $movement->peaks_after[24]);
         $this->assertSame('0.00', (string) $movement->warehouse_pallets_delta);
     }
 
@@ -620,8 +623,8 @@ class StockRelocationTest extends TestCase
 
         $warehouse = Warehouse::factory()->create([
             'client_id' => $client->id,
-            'code' => '38',
-            'name' => 'NAVE 38',
+            'code' => 'QA-REUBICACION',
+            'name' => 'NAVE DE REUBICACION FICTICIA',
             'active' => true,
         ]);
         $canonicalDestination = Location::factory()->create([
@@ -651,7 +654,7 @@ class StockRelocationTest extends TestCase
             ->assertSee('value="'.$canonicalDestination->id.'"', false)
             ->assertDontSee('value="'.$duplicateDestinationId.'"', false);
 
-        $this->assertSame(3, substr_count($response->getContent(), 'NAVE 38 - Calle 11'));
+        $this->assertSame(3, substr_count($response->getContent(), 'NAVE DE REUBICACION FICTICIA - Calle 11'));
     }
 
     public function test_duplicate_non_canonical_destination_is_rejected_on_submit(): void

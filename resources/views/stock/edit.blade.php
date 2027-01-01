@@ -12,8 +12,7 @@
             ['label' => 'Stock', 'href' => \App\Support\OperationalTable::returnUrl(request(), 'stock.index', ['client_id' => $stockPallet->client_id])],
             ['label' => 'Editar ubicacion'],
         ];
-        $peakUnits = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
-            ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
+        $peakUnits = array_sum($stockPallet->peakPositions());
         $warehouse = $stockPallet->location?->warehouse ?? $stockPallet->unlocatedWarehouse;
     @endphp
     <x-breadcrumbs :items="$breadcrumbs" />

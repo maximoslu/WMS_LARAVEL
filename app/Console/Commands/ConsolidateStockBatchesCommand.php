@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\StockPallet;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
@@ -105,8 +106,7 @@ class ConsolidateStockBatchesCommand extends Command
         /** @var StockPallet $first */
         $first = $rows->first();
         $peaks = $rows
-            ->flatMap(fn (StockPallet $row): Collection => collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $number): int => (int) ($row->{'peak_'.$number} ?? 0))
+            ->flatMap(fn (StockPallet $row): Collection => collect($row->peakPositions())
                 ->filter(fn (int $value): bool => $value > 0))
             ->values()
             ->all();
@@ -122,7 +122,7 @@ class ConsolidateStockBatchesCommand extends Command
             'quantity_units' => (int) $rows->sum(fn (StockPallet $row): int => (int) $row->quantity_units),
             'warehouse_pallets' => (float) $rows->sum(fn (StockPallet $row): float => (float) ($row->warehouse_pallets ?? 0)),
             'peaks' => $peaks,
-            'conflict' => count($peaks) > StockPallet::MAX_PEAK_COLUMNS ? 'mas de 10 picos' : null,
+            'conflict' => null,
             'rows' => $rows->values(),
         ];
     }
@@ -145,28 +145,22 @@ class ConsolidateStockBatchesCommand extends Command
             return;
         }
 
-        $peaks = $rows
-            ->flatMap(fn (StockPallet $row): Collection => collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $number): int => (int) ($row->{'peak_'.$number} ?? 0))
-                ->filter(fn (int $value): bool => $value > 0))
-            ->values()
-            ->all();
-
-        if (count($peaks) > StockPallet::MAX_PEAK_COLUMNS) {
-            return;
-        }
-
         /** @var StockPallet $keeper */
         $keeper = $rows->first();
-        $duplicateIds = $rows->slice(1)->pluck('id')->all();
+        $duplicates = $rows->slice(1);
+        $duplicateIds = $duplicates->pluck('id')->all();
+        $incoming = $duplicates
+            ->flatMap(fn (StockPallet $row): array => array_values($row->peakPositions()))
+            ->filter(fn (int $units): bool => $units > 0)
+            ->values()
+            ->all();
+        $peaks = PeakBreakdown::append($keeper->peakPositions(), $incoming);
 
         $keeper->forceFill([
             'pallet_code' => null,
             'quantity_units' => (int) $rows->sum(fn (StockPallet $row): int => (int) $row->quantity_units),
             'warehouse_pallets' => (float) $rows->sum(fn (StockPallet $row): float => (float) ($row->warehouse_pallets ?? 0)),
-            ...collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $peaks[$number - 1] ?? 0])
-                ->all(),
+            ...PeakBreakdown::attributes($peaks),
             'notes' => $this->appendNote($keeper->notes, 'Partida consolidada desde IDs: '.implode(', ', $duplicateIds).'.'),
         ])->save();
 

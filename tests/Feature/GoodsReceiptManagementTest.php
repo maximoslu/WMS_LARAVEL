@@ -2149,6 +2149,54 @@ class GoodsReceiptManagementTest extends TestCase
         ]);
     }
 
+    public function test_receipt_posts_variable_peak_counts_and_appends_without_splitting_the_batch(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        [$client, $supplier, $location] = $this->makeReceiptContext();
+
+        foreach ([0, 1, 10, 11, 25, 1] as $entry => $count) {
+            $lot = $entry === 5 ? 'LOT-PICOS-25' : 'LOT-PICOS-'.$count;
+            $peaks = [];
+            for ($position = 1; $position <= $count; $position++) {
+                $peaks['peak_'.$position] = $position;
+            }
+            $number = 'ALB-PICOS-'.$entry;
+            $total = 100 + array_sum($peaks);
+
+            $this->actingAs($user)->post(route('goods-receipts.store'), [
+                'client_id' => $client->id,
+                'supplier_id' => $supplier->id,
+                'receipt_number' => $number,
+                'lines' => [[
+                    'sku' => 'SKU-PICOS-DINAMICOS',
+                    'description' => 'Picos de ensayo',
+                    'lot' => $lot,
+                    'quantity_units' => $total,
+                    'units_per_pallet' => 100,
+                    'pallet_count' => 1,
+                    'observed_pallet_count' => 2,
+                    'location_id' => $location->id,
+                    ...$peaks,
+                ]],
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+            $receipt = GoodsReceipt::query()->where('receipt_number', $number)->sole();
+            $this->assertSame(array_values($peaks), $receipt->lines()->sole()->peakUnits());
+            $this->patch(route('goods-receipts.confirm', $receipt))
+                ->assertRedirect(route('goods-receipts.show', $receipt))->assertSessionHasNoErrors();
+
+            $batch = StockPallet::query()->where('client_id', $client->id)->where('lot', $lot)->withPhysicalStock()->sole();
+            $this->assertSame($entry === 5 ? 26 : $count, $batch->peaks_count);
+            $this->assertSame($entry === 5 ? 526 : $total, $batch->quantity_units);
+            $this->assertNull($batch->evidencedPallets());
+        }
+
+        $batch = StockPallet::query()->where('lot', 'LOT-PICOS-25')->withPhysicalStock()->sole();
+        $this->assertSame(25, $batch->peakQuantity(25));
+        $this->assertSame(1, $batch->peakQuantity(26));
+    }
+
     public function test_manual_peaks_reject_negative_and_non_numeric_values(): void
     {
         $this->seed(RoleSeeder::class);
