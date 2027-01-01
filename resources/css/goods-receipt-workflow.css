@@ -11,6 +11,33 @@
 .receipt-workflow [hidden] { display: none !important; }
 .receipt-workflow form { display: grid; gap: .85rem; min-width: 0; }
 
+.receipt-workflow .goods-receipt-line-picker .ajax-autocomplete-panel {
+    gap: .25rem;
+    padding: .3rem;
+}
+
+.receipt-workflow .goods-receipt-line-picker .ajax-autocomplete-list {
+    display: block;
+    overflow-x: hidden;
+}
+
+.receipt-workflow .goods-receipt-line-picker .ajax-autocomplete-option {
+    display: block;
+    min-height: 2.45rem;
+    padding: .3rem .6rem;
+    border-color: transparent;
+    border-radius: .35rem;
+    background: #fff;
+    font-weight: 650;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.receipt-workflow .goods-receipt-line-picker .ajax-autocomplete-option:is(.is-active, :hover, :focus-visible) {
+    border-color: #9dc9ce;
+    background: #e7f3f4;
+}
+
 .receipt-workflow-header,
 .receipt-workflow-footer,
 .receipt-lines-heading,
@@ -136,11 +163,54 @@ body.brand-body.app-shell-body .receipt-workflow .goods-receipt-line-card { disp
 .receipt-line-unlocated { grid-column: 1 / -1; }
 .receipt-line-section-title { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; }
 .receipt-line-section-title:not(:first-child) { border-top: 1px solid #e1e9ee; padding-block-start: .55rem; }
+.receipt-quantity-mode { min-width: 0; }
 .receipt-quantity-mode select { min-height: 2.1rem; }
-.receipt-physical-control { align-items: start; display: flex; flex-wrap: wrap; gap: .35rem; }
-.receipt-physical-control input { flex: 1 1 5rem; }
-.receipt-physical-control button { flex: 0 1 auto; }
-.receipt-line-details [readonly] { background-color: #f2f6f8; }
+.receipt-quantity-fields {
+    display: grid;
+    gap: .55rem .75rem;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
+}
+.receipt-quantity-fields .auth-field {
+    align-content: start;
+    display: grid;
+    gap: .3rem;
+    min-width: 0;
+}
+.receipt-quantity-fields .auth-field > :is(span, label):first-child {
+    align-content: end;
+    font-size: .79rem;
+    font-weight: 650;
+    line-height: 1.15;
+    min-block-size: 1.15rem;
+}
+.receipt-workflow .receipt-quantity-fields .auth-input,
+.receipt-workflow .receipt-physical-action button {
+    block-size: 2.35rem;
+    box-sizing: border-box;
+    min-block-size: 2.35rem;
+}
+.receipt-physical-control {
+    display: grid;
+    gap: .3rem;
+    grid-template-columns: minmax(0, 1fr) 4.65rem;
+}
+.receipt-workflow .receipt-physical-action button {
+    font-size: .75rem;
+    padding-inline: .35rem;
+    white-space: nowrap;
+    width: 100%;
+}
+.receipt-quantity-guidance {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem .75rem;
+    grid-column: 1 / -1;
+    min-block-size: 1.25rem;
+}
+.receipt-quantity-guidance [data-line-physical-help]:empty { display: none; }
+.receipt-line-details [readonly],
+.receipt-workflow .receipt-quantity-fields .auth-input[readonly] { background-color: #f2f6f8; }
 
 .receipt-line-tally, .receipt-review-metrics, .receipt-review-header {
     background: #f1f6fa;
@@ -176,6 +246,7 @@ body.brand-body.app-shell-body .receipt-workflow .goods-receipt-line-card { disp
 @container (max-width: 49rem) {
     .receipt-fields--header, .receipt-line-details > .goods-receipt-line-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .receipt-line-details .goods-receipt-line-field--article { grid-column: span 2; }
+    .receipt-quantity-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .receipt-review-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
@@ -190,4 +261,6 @@ body.brand-body.app-shell-body .receipt-workflow .goods-receipt-line-card { disp
     .receipt-line-tally, .receipt-review-metrics, .receipt-review-header { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .receipt-review-lines li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .receipt-line-details > .goods-receipt-line-grid { padding: .62rem; }
+    .receipt-quantity-fields .auth-field > :is(span, label):first-child { min-block-size: 1.8rem; }
+    .receipt-quantity-guidance { display: grid; min-block-size: 2.5rem; }
 }

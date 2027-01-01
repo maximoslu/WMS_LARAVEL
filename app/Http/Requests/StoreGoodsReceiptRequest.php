@@ -302,12 +302,12 @@ class StoreGoodsReceiptRequest extends FormRequest
                     }
                 }
 
-                if ($locationId > 0 && ! $locations->isLocationCompatibleWithClient($locationId, $clientId)) {
+                if ($locationId > 0 && ! $locations->isLocationCompatibleWithClient($locationId, $clientId, forReceipt: true)) {
                     $validator->errors()->add("lines.$index.location_id", 'La ubicación debe pertenecer a un almacén compatible con el cliente seleccionado.');
                 }
                 if ($unlocatedWarehouseId > 0) {
                     $warehouse = Warehouse::query()->find($unlocatedWarehouseId);
-                    if ($locationId > 0 || $warehouse === null || ! $locations->warehouseMatchesClient($warehouse, $clientId)) {
+                    if ($locationId > 0 || $warehouse === null || ! $locations->warehouseAcceptsReceiptsForClient($warehouse, $clientId)) {
                         $validator->errors()->add("lines.$index.unlocated_warehouse_id", 'Selecciona SIN UBICAR de una nave compatible y deja vacío el destino físico.');
                     }
                 }

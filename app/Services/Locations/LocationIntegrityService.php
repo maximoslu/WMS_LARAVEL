@@ -137,7 +137,7 @@ class LocationIntegrityService
     }
 
     /** @return Collection<int, Location> */
-    public function compatibleLocationOptionsForClient(Client|int $client): Collection
+    public function compatibleLocationOptionsForClient(Client|int $client, bool $forReceipt = false): Collection
     {
         $clientId = $client instanceof Client ? (int) $client->id : (int) $client;
 
@@ -146,7 +146,7 @@ class LocationIntegrityService
         }
 
         $locations = $this->activeCanonicalLocationOptions();
-        $warehouseClientIds = $this->clientIdsUsingWarehouses($locations->pluck('warehouse_id'));
+        $warehouseClientIds = $forReceipt ? null : $this->clientIdsUsingWarehouses($locations->pluck('warehouse_id'));
 
         return $this->deduplicateLocationOptionsForClient(
             $locations
@@ -162,24 +162,27 @@ class LocationIntegrityService
     }
 
     /** @return Collection<int, Warehouse> */
-    public function compatibleWarehouseOptionsForClient(int $clientId): Collection
+    public function receiptWarehouseOptionsForClient(int $clientId): Collection
     {
-        $warehouses = Warehouse::query()->where('active', true)
+        return Warehouse::query()->where('active', true)
             ->where(fn (Builder $query) => $query->where('client_id', $clientId)->orWhereNull('client_id'))
             ->orderBy('name')->orderBy('id')->get(['id', 'name', 'code', 'client_id', 'active']);
-        $usage = $this->clientIdsUsingWarehouses($warehouses->whereNull('client_id')->pluck('id'));
+    }
 
-        return $warehouses->filter(fn (Warehouse $warehouse) => $this->warehouseMatchesClient($warehouse, $clientId, $usage))->values();
+    public function warehouseAcceptsReceiptsForClient(Warehouse $warehouse, int $clientId): bool
+    {
+        return $clientId > 0 && $warehouse->active
+            && ($warehouse->client_id === null || (int) $warehouse->client_id === $clientId);
     }
 
     public function warehouseMatchesClient(Warehouse $warehouse, int $clientId, ?array $usage = null): bool
     {
-        if ($clientId <= 0 || ! $warehouse->active) {
+        if (! $this->warehouseAcceptsReceiptsForClient($warehouse, $clientId)) {
             return false;
         }
 
         if ($warehouse->client_id !== null) {
-            return (int) $warehouse->client_id === $clientId;
+            return true;
         }
 
         $clientIds = $usage === null ? $this->clientIdsUsingWarehouse((int) $warehouse->id) : ($usage[(int) $warehouse->id] ?? []);
@@ -187,21 +190,21 @@ class LocationIntegrityService
         return $clientIds === [] || in_array($clientId, $clientIds, true);
     }
 
-    public function isLocationCompatibleWithClient(int|Location $location, int $clientId): bool
+    public function isLocationCompatibleWithClient(int|Location $location, int $clientId, bool $forReceipt = false): bool
     {
         $location = $location instanceof Location
             ? $location->loadMissing('warehouse')
             : Location::query()->with('warehouse')->find($location);
 
-        if (! $location instanceof Location || ! $this->isBaseLocationCompatibleWithClient($location, $clientId)) {
+        if (! $location instanceof Location || ! $this->isBaseLocationCompatibleWithClient($location, $clientId, $forReceipt)) {
             return false;
         }
 
-        return $this->compatibleLocationOptionsForClient($clientId)
+        return $this->compatibleLocationOptionsForClient($clientId, $forReceipt)
             ->contains(fn (Location $candidate): bool => (int) $candidate->id === (int) $location->id);
     }
 
-    private function isBaseLocationCompatibleWithClient(Location $location, int $clientId): bool
+    private function isBaseLocationCompatibleWithClient(Location $location, int $clientId, bool $forReceipt): bool
     {
         $location->loadMissing('warehouse');
 
@@ -216,7 +219,7 @@ class LocationIntegrityService
         return $this->locationIsCompatibleForClient(
             $location,
             $clientId,
-            $this->clientIdsUsingWarehouses(collect([(int) $location->warehouse_id])),
+            $forReceipt ? null : $this->clientIdsUsingWarehouses(collect([(int) $location->warehouse_id])),
         );
     }
 
@@ -225,10 +228,10 @@ class LocationIntegrityService
      * @param  Collection<int, Client>  $clients
      * @return array<int, list<int>>
      */
-    public function clientIdsForLocationOptions(Collection $locations, Collection $clients): array
+    public function clientIdsForLocationOptions(Collection $locations, Collection $clients, bool $forReceipt = false): array
     {
         $locations->each(fn (Location $location): Location => $location->loadMissing('warehouse'));
-        $warehouseClientIds = $this->clientIdsUsingWarehouses($locations->pluck('warehouse_id'));
+        $warehouseClientIds = $forReceipt ? null : $this->clientIdsUsingWarehouses($locations->pluck('warehouse_id'));
         $options = $locations
             ->mapWithKeys(fn (Location $location): array => [(int) $location->id => []])
             ->all();
@@ -456,9 +459,9 @@ class LocationIntegrityService
     }
 
     /**
-     * @param  array<int, list<int>>  $warehouseClientIds
+     * @param  array<int, list<int>>|null  $warehouseClientIds  Null for receipts, whose eligibility follows explicit warehouse ownership.
      */
-    private function locationIsCompatibleForClient(Location $location, int $clientId, array $warehouseClientIds): bool
+    private function locationIsCompatibleForClient(Location $location, int $clientId, ?array $warehouseClientIds): bool
     {
         $location->loadMissing('warehouse');
 
@@ -466,7 +469,9 @@ class LocationIntegrityService
             return false;
         }
 
-        return $this->warehouseMatchesClient($location->warehouse, $clientId, $warehouseClientIds);
+        return $warehouseClientIds === null
+            ? $this->warehouseAcceptsReceiptsForClient($location->warehouse, $clientId)
+            : $this->warehouseMatchesClient($location->warehouse, $clientId, $warehouseClientIds);
     }
 
     /** @return Collection<int, Location> */

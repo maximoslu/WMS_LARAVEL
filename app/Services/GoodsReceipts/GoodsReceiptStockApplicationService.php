@@ -76,7 +76,7 @@ class GoodsReceiptStockApplicationService
         foreach ($receipt->lines as $line) {
             if ($line->unlocated_warehouse_id !== null) {
                 $warehouse = $warehouses->get($line->unlocated_warehouse_id);
-                if ($line->location_id !== null || $warehouse === null || ! $this->locationIntegrity->warehouseMatchesClient($warehouse, (int) $receipt->client_id)) {
+                if ($line->location_id !== null || $warehouse === null || ! $this->locationIntegrity->warehouseAcceptsReceiptsForClient($warehouse, (int) $receipt->client_id)) {
                     throw ValidationException::withMessages(['goods_receipt' => 'El destino SIN UBICAR de la línea ya no corresponde a una nave activa del cliente.']);
                 }
             }

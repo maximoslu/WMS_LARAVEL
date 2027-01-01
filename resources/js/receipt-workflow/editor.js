@@ -1,5 +1,5 @@
 import '../../css/goods-receipt-workflow.css';
-import { attestReceiptCount, partitionReceiptLine, proposeReceiptBreakdown, sumReceiptBreakdown, wholeNumber } from './quantities';
+import { attestReceiptCount, partitionReceiptLine, receiptQuantityChanges, sumReceiptBreakdown, wholeNumber } from './quantities';
 
 const format = new Intl.NumberFormat('es-ES');
 const find = (root, selector) => root.querySelector(selector);
@@ -67,15 +67,13 @@ export function updateReceiptQuantities(row, reason) {
     if (!mode) return;
     const usesTotal = mode.value === 'total';
     const values = readLine(row);
-
-    if (usesTotal && ['quantity', 'units', 'catalog'].includes(reason)) {
-        const proposed = proposeReceiptBreakdown(values.total, values.unitsPerPallet);
-        assign(field(row, 'pallet-count'), values.unitsPerPallet && values.total ? proposed.full : '');
-        setPeaks(row, proposed.peaks);
+    const changes = receiptQuantityChanges(values, mode.value, reason);
+    if (changes.peaks) {
+        assign(field(row, 'pallet-count'), values.unitsPerPallet && values.total ? changes.full : '');
+        setPeaks(row, changes.peaks);
     }
-    if (!usesTotal && ['units', 'breakdown', 'catalog'].includes(reason)) {
-        const computed = sumReceiptBreakdown(values.full, values.unitsPerPallet, values.peaks);
-        if (values.unitsPerPallet || values.peaks.length) assign(field(row, 'quantity'), computed || '');
+    if (changes.total !== undefined) {
+        assign(field(row, 'quantity'), changes.total || '');
     }
 
     field(row, 'quantity').readOnly = !usesTotal;
@@ -84,6 +82,9 @@ export function updateReceiptQuantities(row, reason) {
     peaks.forEach(input => { input.readOnly = usesTotal; });
     row.querySelectorAll('[data-remove-peak]').forEach(button => { button.disabled = usesTotal; });
     find(row, '[data-add-peak]').disabled = usesTotal || peaks.length >= 10;
+    field(row, 'quantity-help').textContent = usesTotal
+        ? 'Indica el total. Los palés y picos se calculan.'
+        : 'Indica los palés y picos. El total se calcula.';
     const recalculated = readLine(row);
     assign(field(row, 'pico-total'), recalculated.peaks.reduce((sum, amount) => sum + amount, 0) || '');
     updatePhysicalEvidence(row, recalculated, reason);
@@ -91,16 +92,18 @@ export function updateReceiptQuantities(row, reason) {
 
 function updatePhysicalEvidence(row, line, reason) {
     const count = number(row, 'observed-count');
-    const evidence = attestReceiptCount(line, count, reason === 'physical' || line.accredited === count);
+    const evidence = attestReceiptCount(line, count, reason === 'physical-confirmed' || line.accredited === count);
     assign(field(row, 'physical-pallet-count'), evidence.accredited || '');
     assign(field(row, 'observed-pallet-count'), evidence.observed || '');
     const offer = find(row, '[data-use-proposed-count]');
     const proposed = line.full > 0 && line.peaks.length === 0 && line.total === line.full * line.unitsPerPallet;
     offer.hidden = !proposed || evidence.accredited > 0 || (count > 0 && count !== line.full);
-    offer.textContent = proposed ? `Confirmar ${format.format(line.full)}` : '';
-    field(row, 'physical-help').textContent = evidence.accredited ? 'Recuento acreditado para capacidad.'
-        : evidence.observed ? 'Recuento observado. La capacidad de la calle requiere palés completos conciliados.'
-            : line.peaks.length ? 'Los picos pueden compartir soporte. Indica el recuento real si lo conoces.' : '';
+    const physicalPallets = line.full === 1 ? 'palé físico' : 'palés físicos';
+    offer.setAttribute('aria-label', proposed ? `Confirmar ${format.format(line.full)} ${physicalPallets}` : 'Confirmar recuento físico');
+    field(row, 'physical-help').textContent = evidence.accredited ? 'Recuento físico acreditado.'
+        : !offer.hidden ? 'Confirma si coincide con los palés que has contado.'
+            : evidence.observed ? 'Recuento observado. Para acreditar capacidad, concilia los palés completos.'
+                : line.peaks.length ? 'Indica el recuento real, incluidos los soportes de los picos.' : '';
 }
 
 export function syncReceiptDestination(row, clientId, source = '') {
@@ -466,7 +469,7 @@ export function setupReceiptWorkflow(form, createRow) {
         if (button.matches('[data-use-proposed-count]')) {
             const row = button.closest('[data-line-row]');
             assign(field(row, 'observed-count'), number(row, 'pallet-count'));
-            updateReceiptQuantities(row, 'physical');
+            updateReceiptQuantities(row, 'physical-confirmed');
             field(row, 'physical-pallet-count').dispatchEvent(new Event('change', { bubbles: true }));
         }
     });
@@ -492,7 +495,7 @@ export function setupReceiptWorkflow(form, createRow) {
         if (row && event.target.matches('[data-line-warehouse], [data-line-location], [data-line-unlocated-toggle]')) {
             syncReceiptDestination(row, client.value, event.target.matches('[data-line-location]') ? 'location' : '');
         }
-        if (row && event.target.matches('[data-quantity-mode]')) updateReceiptQuantities(row);
+        if (row && event.target.matches('[data-quantity-mode]')) updateReceiptQuantities(row, 'mode');
         if (row && event.target.matches('[data-line-observed-count]')) {
             field(row, 'physical-pallet-count').dispatchEvent(new Event('change', { bubbles: true }));
         }

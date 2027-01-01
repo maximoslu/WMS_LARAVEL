@@ -504,7 +504,7 @@ const createAutocomplete = (root, options = {}) => {
     const fetchResults = async () => {
         const query = input.value.trim();
 
-        if (query.length < minChars) {
+        if (query.length < minChars || options.canSearch?.() === false) {
             results = [];
             setStatus(messages.empty);
             renderResults();
@@ -513,7 +513,8 @@ const createAutocomplete = (root, options = {}) => {
         }
 
         controller?.abort();
-        controller = new AbortController();
+        const request = new AbortController();
+        controller = request;
         setStatus(messages.searching);
         results = [];
         renderResults();
@@ -530,7 +531,7 @@ const createAutocomplete = (root, options = {}) => {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
-                signal: controller.signal,
+                signal: request.signal,
             });
 
             if (!response.ok) {
@@ -538,6 +539,7 @@ const createAutocomplete = (root, options = {}) => {
             }
 
             const payload = await response.json();
+            if (request.signal.aborted) return;
             results = Array.isArray(payload.data) ? payload.data : [];
             highlightedIndex = results.length > 0 ? 0 : -1;
             setStatus(results.length > 0 ? '' : messages.noResults);
@@ -548,7 +550,7 @@ const createAutocomplete = (root, options = {}) => {
                 options.onNoResults?.(query);
             }
         } catch (error) {
-            if (error.name === 'AbortError') {
+            if (request.signal.aborted || error.name === 'AbortError') {
                 return;
             }
 
@@ -615,6 +617,16 @@ const createAutocomplete = (root, options = {}) => {
             renderResults();
         }
 
+        if (options.scrollSelection && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+            const active = list.querySelector('.is-active');
+            if (active) {
+                const row = active.getBoundingClientRect();
+                const viewport = list.getBoundingClientRect();
+                if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
+                if (row.top < viewport.top) list.scrollTop -= viewport.top - row.top;
+            }
+        }
+
         if (event.key === 'Enter' && highlightedIndex >= 0) {
             event.preventDefault();
             setSelection(results[highlightedIndex]);
@@ -677,6 +689,13 @@ const createAutocomplete = (root, options = {}) => {
     return {
         root,
         input,
+        invalidate: () => {
+            window.clearTimeout(timer);
+            controller?.abort();
+            results = [];
+            setStatus('');
+            closePanel();
+        },
         clear: () => {
             input.value = '';
             selectedLabel = '';
@@ -1699,6 +1718,8 @@ const setupGoodsReceiptLines = () => {
         }
     };
 
+    const receiptItemPickers = new WeakMap();
+
     const bindRow = (row) => {
         if (!row || row.dataset.rowBound === 'true') {
             return;
@@ -1746,6 +1767,10 @@ const setupGoodsReceiptLines = () => {
         };
 
         const autocomplete = createAutocomplete(pickerRoot, {
+            preventImplicitSubmit: true,
+            scrollSelection: true,
+            canSearch: () => Boolean(clientSelect.value),
+            renderOption: (item) => escapeHtml(item.sku ?? ''),
             buildParams: () => ({
                 client_id: clientSelect.value ?? '',
                 active_only: '1',
@@ -1815,6 +1840,7 @@ const setupGoodsReceiptLines = () => {
             },
             onNoResults: (query) => showCreateItem(query),
         });
+        receiptItemPickers.set(row, autocomplete);
 
         createTrigger?.addEventListener('click', async () => {
             if (!window.confirm('No existe un artículo con esta referencia. ¿Quieres crearlo para este cliente?')) {
@@ -2045,8 +2071,11 @@ const setupGoodsReceiptLines = () => {
     clientSelect.addEventListener('change', () => {
         container.querySelectorAll('[data-line-row]').forEach((row) => {
             const itemIdField = row.querySelector('[data-line-item-id]');
+            const picker = receiptItemPickers.get(row);
+            picker?.invalidate();
 
             if (itemIdField?.value) {
+                picker?.clear();
                 itemIdField.value = '';
             }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attestReceiptCount, partitionReceiptLine, proposeReceiptBreakdown, sumReceiptBreakdown } from '../../../resources/js/receipt-workflow/quantities.js';
+import { attestReceiptCount, partitionReceiptLine, proposeReceiptBreakdown, receiptQuantityChanges, sumReceiptBreakdown } from '../../../resources/js/receipt-workflow/quantities.js';
 
 test('el total propone palés completos y pico sin presumir soportes físicos', () => {
     assert.deepEqual(proposeReceiptBreakdown(3750, 240), { full: 15, peaks: [150] });
@@ -15,6 +15,28 @@ test('un recuento compatible exige confirmación y un recuento diferente se cons
     assert.deepEqual(attestReceiptCount(line, 3, false), { accredited: 0, observed: 3 });
     assert.deepEqual(attestReceiptCount(line, 3, true), { accredited: 3, observed: 0 });
     assert.deepEqual(attestReceiptCount(line, 4, true), { accredited: 0, observed: 4 });
+});
+
+test('introduce 1900 unidades o diez palés y conserva los dos picos al cambiar de modo', () => {
+    const initial = { total: 1900, full: 0, unitsPerPallet: 190, peaks: [] };
+    const pallets = receiptQuantityChanges(initial, 'total', 'quantity');
+    assert.deepEqual(pallets, { full: 10, peaks: [] });
+    assert.deepEqual(receiptQuantityChanges(initial, 'total'), pallets);
+    assert.deepEqual(receiptQuantityChanges({ ...initial, ...pallets }, 'breakdown', 'mode'), {});
+    assert.deepEqual(receiptQuantityChanges({ ...initial, ...pallets, total: 0 }, 'breakdown', 'breakdown'), { total: 1900 });
+
+    const withPeaks = { ...initial, ...pallets, peaks: [20, 30] };
+    assert.deepEqual(receiptQuantityChanges(withPeaks, 'breakdown', 'breakdown'), { total: 1950 });
+    const saved = { ...withPeaks, total: 1950 };
+    assert.deepEqual(receiptQuantityChanges(saved, 'total', 'mode'), {});
+    assert.deepEqual(receiptQuantityChanges(saved, 'breakdown', 'mode'), {});
+});
+
+test('mantiene el total sin paletizado y recupera su desglose al informar unidades por palé', () => {
+    const line = { total: 1950, full: 0, unitsPerPallet: 0, peaks: [] };
+    assert.deepEqual(receiptQuantityChanges(line, 'breakdown', 'mode'), {});
+    assert.deepEqual(receiptQuantityChanges({ ...line, unitsPerPallet: 190 }, 'breakdown', 'units'), { full: 10, peaks: [50] });
+    assert.deepEqual(receiptQuantityChanges({ ...line, total: 50 }, 'breakdown', 'breakdown'), { total: 0 });
 });
 
 test('el reparto de palés y picos conserva unidades y respeta el pico que se eligió', () => {

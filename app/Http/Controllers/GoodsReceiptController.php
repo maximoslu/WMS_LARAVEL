@@ -822,16 +822,23 @@ class GoodsReceiptController extends Controller
         $lineValues = $this->lineValues($request, $receipt);
         $clientId = $this->selectedClientId($request, $receipt);
         $actorClientId = $request->user()->client_id;
+        $noticeWarehouseId = $receipt->inboundNotice?->warehouse_id;
+        $locations = $this->locationOptions($clientId);
+        $warehouses = $clientId === null ? collect() : $this->locationIntegrityService->receiptWarehouseOptionsForClient($clientId);
+        if ($noticeWarehouseId !== null) {
+            $locations = $locations->where('warehouse_id', $noticeWarehouseId)->values();
+            $warehouses = $warehouses->where('id', $noticeWarehouseId)->values();
+        }
 
         return [
             'receipt' => $receipt,
             'clients' => $clients = Client::query()->where('active', true)
                 ->when($actorClientId !== null, fn ($query) => $query->whereKey($actorClientId))->orderBy('name')->get(),
             'suppliers' => $this->visibleSuppliers($request),
-            'locations' => $locations = $this->locationOptions($clientId),
-            'warehouseOptions' => $clientId === null ? collect() : $this->locationIntegrityService->compatibleWarehouseOptionsForClient($clientId),
+            'locations' => $locations,
+            'warehouseOptions' => $warehouses,
             'receiptStep' => $receipt->exists ? min(3, max(1, (int) $request->old('receipt_step', $request->integer('step', 2)))) : 1,
-            'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients),
+            'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients, forReceipt: true),
             'lineValues' => $lineValues,
             'shelfLifePolicies' => Item::query()
                 ->where('client_id', $clientId)
@@ -857,7 +864,7 @@ class GoodsReceiptController extends Controller
     private function locationOptions(?int $clientId = null): Collection
     {
         return $clientId !== null && $clientId > 0
-            ? $this->locationIntegrityService->compatibleLocationOptionsForClient($clientId)
+            ? $this->locationIntegrityService->compatibleLocationOptionsForClient($clientId, forReceipt: true)
             : $this->locationIntegrityService->activeCanonicalLocationOptions();
     }
 

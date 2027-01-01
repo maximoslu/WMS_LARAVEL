@@ -166,12 +166,13 @@
                 <h5>Cantidades y paletizado</h5>
                 <label class="receipt-quantity-mode">
                     <span class="sr-only">Introducir cantidades por</span>
-                    <select class="auth-input" data-quantity-mode>
+                    <select class="auth-input" data-quantity-mode aria-describedby="receipt-quantity-help-{{ $index }}">
                         <option value="total">Por total de unidades</option>
                         <option value="breakdown" @selected((int) ($row['pallet_count'] ?? 0) > 0 || $peakValues->isNotEmpty())>Por palés y picos</option>
                     </select>
                 </label>
             </div>
+            <div class="receipt-quantity-fields">
         @endif
 
         <label class="auth-field goods-receipt-line-field goods-receipt-line-field--quantity">
@@ -183,6 +184,7 @@
                 value="{{ $row['quantity_units'] ?? '' }}"
                 class="auth-input goods-receipt-total-input"
                 data-line-quantity
+                @if ($workflowLine) aria-describedby="receipt-quantity-help-{{ $index }}" @endif
             >
             @error("lines.$index.quantity_units")
                 <small class="form-error">{{ $message }}</small>
@@ -215,6 +217,7 @@
                 value="{{ $row['pallet_count'] ?? '' }}"
                 class="auth-input"
                 data-line-pallet-count
+                @if ($workflowLine) aria-describedby="receipt-quantity-help-{{ $index }}" @endif
             >
             @error("lines.$index.pallet_count")
                 <small class="form-error">{{ $message }}</small>
@@ -226,14 +229,21 @@
             <label for="receipt-counted-{{ $index }}">Palés físicos contados</label>
             <div class="receipt-physical-control">
                 <input id="receipt-counted-{{ $index }}" type="number" min="1" max="2147483647" step="1" inputmode="numeric" class="auth-input"
-                    value="{{ $row['observed_pallet_count'] ?? $row['physical_pallet_count'] ?? '' }}" data-line-observed-count>
-                <button type="button" class="button-secondary compact-button" data-use-proposed-count hidden></button>
+                    value="{{ $row['observed_pallet_count'] ?? $row['physical_pallet_count'] ?? '' }}" data-line-observed-count
+                    aria-describedby="receipt-physical-help-{{ $index }}">
+                <span class="receipt-physical-action">
+                    <button type="button" class="button-secondary compact-button" data-use-proposed-count hidden>Confirmar</button>
+                </span>
             </div>
             <input type="hidden" name="lines[{{ $index }}][physical_pallet_count]" value="{{ $row['physical_pallet_count'] ?? '' }}" data-line-physical-pallet-count>
             <input type="hidden" name="lines[{{ $index }}][observed_pallet_count]" value="{{ $row['observed_pallet_count'] ?? '' }}" data-line-observed-pallet-count>
-            <small class="helper-text" data-line-physical-help></small>
             @error("lines.$index.physical_pallet_count")<small class="form-error">{{ $message }}</small>@enderror
             @error("lines.$index.observed_pallet_count")<small class="form-error">{{ $message }}</small>@enderror
+        </div>
+        </div>
+        <div class="receipt-quantity-guidance">
+            <small id="receipt-quantity-help-{{ $index }}" class="helper-text" data-line-quantity-help></small>
+            <small id="receipt-physical-help-{{ $index }}" class="helper-text" data-line-physical-help></small>
         </div>
         @else
         <label class="auth-field goods-receipt-line-field">

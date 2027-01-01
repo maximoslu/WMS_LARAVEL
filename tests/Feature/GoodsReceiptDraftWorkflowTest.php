@@ -129,6 +129,56 @@ class GoodsReceiptDraftWorkflowTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_shared_receipt_destinations_ignore_previous_stock_but_preserve_explicit_ownership(): void
+    {
+        [$actor, $client] = $this->fixture();
+        $otherClient = Client::factory()->create();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 190]);
+        $otherItem = Item::factory()->for($otherClient)->create(['units_per_pallet' => 190]);
+        $shared = Warehouse::factory()->create(['client_id' => null, 'code' => 'INC0051-A', 'active' => true]);
+        $sharedWithoutLocations = Warehouse::factory()->create(['client_id' => null, 'code' => 'INC0051-B', 'active' => true]);
+        $foreign = Warehouse::factory()->for($otherClient)->create(['code' => 'INC0051-C', 'active' => true]);
+        $inactive = Warehouse::factory()->for($client)->create(['code' => 'INC0051-D', 'active' => false]);
+        $lane = Location::factory()->for($shared)->create(['code' => 'A-1', 'active' => true]);
+        $foreignLane = Location::factory()->for($foreign)->create(['code' => 'C-1', 'active' => true]);
+        StockPallet::factory()->for($otherClient)->for($otherItem)->for($lane)->create(['quantity_units' => 190]);
+        StockPallet::factory()->for($otherClient)->for($otherItem)->create([
+            'location_id' => null, 'unlocated_warehouse_id' => $sharedWithoutLocations->id, 'quantity_units' => 190,
+        ]);
+        $receipt = GoodsReceipt::factory()->for($client)->create(['created_by' => $actor->id, 'supplier_id' => null]);
+        $response = $this->actingAs($actor)->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))->assertOk();
+
+        $this->assertEqualsCanonicalizing([$shared->id, $sharedWithoutLocations->id], $response->viewData('warehouseOptions')->modelKeys());
+        $this->assertSame([$lane->id], $response->viewData('locations')->pluck('id')->all());
+        $this->assertSame([$client->id, $otherClient->id], collect($response->viewData('locationClientOptions')[$lane->id])->sort()->values()->all());
+
+        $payload = ['receipt_flow' => 1, 'receipt_step' => 3, 'client_id' => $client->id, 'notify_on_confirmation' => 0];
+        $line = ['item_id' => $item->id, 'lot' => 'INC0051-CARGA', 'units_per_pallet' => 190, 'pallet_count' => 1, 'quantity_units' => 190];
+        $this->put(route('goods-receipts.update', $receipt), $payload + ['lines' => [
+            $line + ['location_id' => $foreignLane->id],
+            $line + ['unlocated_warehouse_id' => $foreign->id],
+            $line + ['unlocated_warehouse_id' => $inactive->id],
+            $line + ['location_id' => $lane->id, 'unlocated_warehouse_id' => $sharedWithoutLocations->id],
+        ]])->assertSessionHasErrors(['lines.0.location_id', 'lines.1.unlocated_warehouse_id', 'lines.2.unlocated_warehouse_id', 'lines.3.unlocated_warehouse_id']);
+        $this->assertDatabaseCount('goods_receipt_lines', 0);
+        $this->assertDatabaseMissing('stock_pallets', ['item_id' => $item->id]);
+
+        $this->put(route('goods-receipts.update', $receipt), $payload + ['lines' => [
+            $line + ['location_id' => $lane->id],
+            $line + ['unlocated_warehouse_id' => $sharedWithoutLocations->id],
+        ]])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('goods_receipt_lines', 2);
+        $this->assertDatabaseMissing('stock_pallets', ['item_id' => $item->id]);
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasNoErrors();
+
+        $received = StockPallet::query()->where('item_id', $item->id)->get();
+        $this->assertSame(380, (int) $received->sum('quantity_units'));
+        $this->assertSame($lane->id, $received->sole(fn (StockPallet $batch) => $batch->location_id !== null)->location_id);
+        $this->assertSame($sharedWithoutLocations->id, $received->sole(fn (StockPallet $batch) => $batch->location_id === null)->unlocated_warehouse_id);
+        $this->assertSame(380, (int) StockPallet::query()->where('item_id', $otherItem->id)->sum('quantity_units'));
+        $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
     private function fixture(): array
     {
         $this->withoutVite()->seed(RoleSeeder::class);
