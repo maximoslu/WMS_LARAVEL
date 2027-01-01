@@ -45,7 +45,8 @@ final class OrderStockSelection
                     'id' => $batch->id,
                     'lot' => $batch->lot,
                     'received_on' => $batch->received_at?->format('d/m/Y'),
-                    'registered_at' => ($receipt?->stock_applied_at ?? $receipt?->confirmed_at ?? $batch->imported_at)?->format('d/m/Y H:i'),
+                    'registered_at' => ($receipt?->stock_applied_at ?? $receipt?->confirmed_at ?? $batch->imported_at)
+                        ?->timezone(config('app.business_timezone', 'Europe/Madrid'))->format('d/m/Y H:i'),
                     'units' => $candidate['units'],
                     'pallets' => $candidate['pallets'],
                     'peaks' => (object) $candidate['peaks'],

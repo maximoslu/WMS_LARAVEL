@@ -38,7 +38,7 @@ class OrderStockSelectionTest extends TestCase
         $item->codes()->create(['client_id' => $client->id, 'value' => '0123456789012', 'kind' => 'barcode']);
         $other = Item::factory()->create(['sku' => 'INC-CATALOGO']);
         $warehouse = Warehouse::factory()->for($client)->create(['name' => 'Nave de prueba']);
-        $newest = $this->batch($item, 'A', '2026-03-15', 2, ['unlocated_warehouse_id' => $warehouse->id]);
+        $newest = $this->batch($item, 'A', '2026-03-15', 2, ['unlocated_warehouse_id' => $warehouse->id, 'imported_at' => '2026-03-15 10:30:00']);
         $oldest = $this->batch($item, null, '2026-01-02');
         $tie = $this->batch($item, 'Z', '2026-01-02');
         foreach (range(1, 21) as $index) {
@@ -60,6 +60,7 @@ class OrderStockSelectionTest extends TestCase
             ->assertJsonPath('data.batches.0.id', $oldest->id)
             ->assertJsonPath('data.batches.1.id', $tie->id)
             ->assertJsonPath('data.batches.2.id', $newest->id)
+            ->assertJsonPath('data.batches.2.registered_at', '15/03/2026 11:30')
             ->assertJsonPath('data.lots.0.lot', 'NO LOTE')
             ->assertJsonPath('data.available_units', 2500)
             ->assertJsonMissingPath('data.batches.2.location_label')
