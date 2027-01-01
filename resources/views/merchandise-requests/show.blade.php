@@ -72,6 +72,16 @@
             </div>
         @endif
 
+        @if (! $isClient && $detail['progress']['pending_units'] > 0 && (
+            $dispatch?->hasPendingPlacementStock()
+            || $merchandiseRequest->lines->contains(fn ($line) => (int) $line->stockPallet?->quantity_units > 0 && $line->stockPallet->isPendingPlacement())
+            || $reservations->flatten(1)->contains(fn ($entry) => $entry->remaining_units > 0 && $entry->batch?->isPendingPlacement())
+        ))
+            <div class="order-alert" role="status">
+                <div class="order-alert-copy"><p>{{ \App\Models\StockPallet::PENDING_PLACEMENT_NOTICE }}</p></div>
+            </div>
+        @endif
+
         <section class="surface-card compact-card order-header wms-detail-header">
             <div class="wms-detail-header-main">
                 <div class="order-header-main">
