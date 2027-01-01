@@ -56,10 +56,9 @@ class ConsolidateStockBatchesCommandTest extends TestCase
 
     public function test_a_peak_with_ledger_history_keeps_its_source_batch(): void
     {
-        [, $item] = $this->makeLegacyRows();
+        [, $item] = $this->makeLegacyRows(peakHistory: true);
         $tracedBatch = StockPallet::query()->where('item_id', $item->id)->where('peaks_count', 1)->sole();
         $movement = InventoryMovement::query()->where('idempotency_key', 'test:consolidation-reference')->sole();
-        $movement->update(['stock_pallet_id' => $tracedBatch->id, 'peaks_delta' => [500]]);
         $this->artisan('wms:consolidate-stock-batches --apply')
             ->expectsOutputToContain('hay reservas o posiciones de pico trazadas')
             ->assertSuccessful();
@@ -72,7 +71,7 @@ class ConsolidateStockBatchesCommandTest extends TestCase
     /**
      * @return array{0: Client, 1: Item}
      */
-    private function makeLegacyRows(): array
+    private function makeLegacyRows(bool $peakHistory = false): array
     {
         $this->seed(RoleSeeder::class);
 
@@ -111,11 +110,12 @@ class ConsolidateStockBatchesCommandTest extends TestCase
             'idempotency_key' => 'test:consolidation-reference',
             'client_id' => $client->id,
             'item_id' => $item->id,
-            'stock_pallet_id' => $rows[1]->id,
+            'stock_pallet_id' => $rows[$peakHistory ? 2 : 1]->id,
             'movement_type' => InventoryMovement::RECEIPT,
             'source' => 'test',
-            'units_delta' => 1000,
-            'full_pallets_delta' => 1,
+            'units_delta' => $peakHistory ? 500 : 1000,
+            'peaks_delta' => $peakHistory ? [500] : null,
+            'full_pallets_delta' => $peakHistory ? 0 : 1,
             'warehouse_pallets_delta' => 1,
             'effective_at' => now(),
             'recorded_at' => now(),
