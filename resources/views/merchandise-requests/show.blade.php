@@ -229,7 +229,7 @@
                                     <input
                                         type="text"
                                         class="auth-input"
-                                        placeholder="Buscar referencia..."
+                                        placeholder="SKU, descripción o código de barras"
                                         autocomplete="off"
                                         data-autocomplete-input
                                     >
@@ -242,7 +242,7 @@
                             </div>
                         </label>
 
-                        <div hidden data-request-selection-preview></div>
+                        @include('merchandise-requests._stock-selector')
 
                         <label class="auth-field wms-quantity-field merchandise-request-entry-quantity">
                             <span data-request-picker-label>Cantidad</span>
@@ -253,7 +253,7 @@
                             Añadir línea
                         </button>
 
-                        <p class="helper-text" data-request-search-feedback>Busca una referencia.</p>
+                        <p class="helper-text" data-request-search-feedback aria-live="polite">Busca una referencia.</p>
                     </section>
 
                     <div class="merchandise-request-hidden-inputs" data-request-hidden-inputs></div>
