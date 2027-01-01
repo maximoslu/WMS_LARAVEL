@@ -184,7 +184,7 @@
                 value="{{ $row['quantity_units'] ?? '' }}"
                 class="auth-input goods-receipt-total-input"
                 data-line-quantity
-                @if ($workflowLine) aria-describedby="receipt-quantity-help-{{ $index }}" @endif
+                @if ($workflowLine) aria-describedby="receipt-quantity-help-{{ $index }} receipt-balance-help-{{ $index }}" @endif
             >
             @error("lines.$index.quantity_units")
                 <small class="form-error">{{ $message }}</small>
@@ -244,6 +244,7 @@
         <div class="receipt-quantity-guidance">
             <small id="receipt-quantity-help-{{ $index }}" class="helper-text" data-line-quantity-help></small>
             <small id="receipt-physical-help-{{ $index }}" class="helper-text" data-line-physical-help></small>
+            <small id="receipt-balance-help-{{ $index }}" class="helper-text receipt-line-notice" data-line-balance-help aria-live="polite"></small>
         </div>
         @else
         <label class="auth-field goods-receipt-line-field">

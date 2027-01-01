@@ -32,8 +32,7 @@ final class PalletCapacity
         $settings = LocationCapacitySetting::query()->whereIntegerInRaw('location_id', $ids)
             ->orderBy('location_id')->when($current, fn ($query) => $query->sharedLock())->get()->keyBy('location_id');
         $stock = StockPallet::query()->withPhysicalStock()->whereIntegerInRaw('location_id', $ids)
-            ->orderBy('id')->when($current, fn ($query) => $query->lockForUpdate())
-            ->get(['id', 'location_id', 'quantity_units', 'units_per_pallet', 'full_pallets', 'peaks_count', 'warehouse_pallets', 'pallet_count_evidenced']);
+            ->orderBy('id')->when($current, fn ($query) => $query->lockForUpdate())->get();
         $holds = DB::table('stock_putaways')->whereIntegerInRaw('held_location_id', $ids)
             ->when($exceptHold !== null, fn ($query) => $query->where('operational_task_id', '<>', $exceptHold))
             ->orderBy('operational_task_id')->when($current, fn ($query) => $query->sharedLock())
@@ -53,7 +52,7 @@ final class PalletCapacity
             foreach ($batches as $batch) {
                 $labelled = self::labelledPallets((int) $batch->quantity_units, $byBatch->get($batch->id, collect()));
                 $identified += $labelled['identified'];
-                $exact = $labelled['occupied'] ?? $batch->evidencedPallets();
+                $exact = $labelled['occupied'] ?? $batch->evidencedPallets(allowPeaks: true);
                 $physical = $physical === null || $exact === null ? null : $physical + $exact;
             }
 
@@ -124,9 +123,23 @@ final class PalletCapacity
     public static function declaredReceiptPallets(GoodsReceiptLine $line, int $unitsPerPallet, int $quantity): ?int
     {
         $pallets = $line->physical_pallet_count;
+        if ($unitsPerPallet <= 0 || $pallets === null || $quantity <= 0 || $line->observed_pallet_count !== null) {
+            return null;
+        }
 
-        return $unitsPerPallet > 0 && $pallets > 0 && in_array((int) $line->pallet_count, [0, $pallets], true) && $line->peakUnits() === []
-            && $pallets * $unitsPerPallet === $quantity ? $pallets : null;
+        $full = (int) $line->pallet_count;
+        $partialUnits = array_sum($line->peakUnits());
+        if ($full === 0 && $partialUnits === 0 && $quantity === $pallets * $unitsPerPallet) {
+            $full = $pallets;
+        }
+
+        return $full * $unitsPerPallet + $partialUnits === $quantity
+            && self::receiptSupportsMatch($pallets, $full, $partialUnits) ? $pallets : null;
+    }
+
+    public static function receiptSupportsMatch(int $supports, int $full, int $partialUnits): bool
+    {
+        return $supports > 0 && ($partialUnits > 0 ? $supports > $full : $supports === $full);
     }
 
     /** @param Collection<int, LogisticUnit> $units */

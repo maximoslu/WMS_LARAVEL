@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\LocationIntegrityService;
 use App\Support\GoodsReceipts\GoodsReceiptDocumentRules;
 use App\Support\Stock\LotNormalizer;
@@ -284,22 +285,22 @@ class StoreGoodsReceiptRequest extends FormRequest
                     $validator->errors()->add("lines.$index.units_per_pallet", 'Para informar pallets completos o pico, indica tambien las unidades por pallet.');
                 }
 
-                if (filled($line['physical_pallet_count'] ?? null)
-                    && ((int) $line['physical_pallet_count'] !== $palletCount || $picoUnits > 0
-                        || filled($line['observed_pallet_count'] ?? null))) {
-                    $validator->errors()->add("lines.$index.physical_pallet_count", 'El recuento debe coincidir con los palés completos de una línea sin picos.');
-                }
-
                 if (! $draftSave && $quantityUnits <= 0 && $palletCount <= 0 && $picoUnits <= 0) {
                     $validator->errors()->add("lines.$index.quantity_units", 'Indica la cantidad total, los pallets completos o algun pico para la linea.');
                 }
 
-                if (! $draftSave && $unitsPerPallet !== null) {
-                    $computedTotal = ($palletCount * $unitsPerPallet) + $picoUnits;
+                $computedTotal = ($palletCount * ($unitsPerPallet ?? 0)) + $picoUnits;
+                if ($unitsPerPallet !== null && $quantityUnits > 0 && $computedTotal !== $quantityUnits) {
+                    $validator->errors()->add("lines.$index.quantity_units", 'El total debe ser igual a los palés completos por las unidades por palé más la suma de los picos. Ajusta el total o la distribución.');
+                }
 
-                    if ($quantityUnits > 0 && $computedTotal !== $quantityUnits) {
-                        $validator->errors()->add("lines.$index.quantity_units", 'La cantidad total debe coincidir con pallets completos y pico. Ajusta cantidad o paletizado.');
-                    }
+                if (filled($line['physical_pallet_count'] ?? null)
+                    && ($unitsPerPallet <= 0 || $quantityUnits <= 0 || $computedTotal !== $quantityUnits
+                        || filled($line['observed_pallet_count'] ?? null)
+                        || ! PalletCapacity::receiptSupportsMatch((int) $line['physical_pallet_count'], $palletCount, $picoUnits))) {
+                    $validator->errors()->add("lines.$index.physical_pallet_count", $picoUnits > 0
+                        ? 'Concilia la distribución y confirma los soportes contados. Deben cubrir los palés completos y al menos un soporte para los picos.'
+                        : 'Concilia la distribución y confirma el recuento de los palés completos.');
                 }
 
                 if ($locationId > 0 && ! $locations->isLocationCompatibleWithClient($locationId, $clientId, forReceipt: true)) {

@@ -1,5 +1,5 @@
 import '../../css/goods-receipt-workflow.css';
-import { attestReceiptCount, partitionReceiptLine, receiptQuantityChanges, sumReceiptBreakdown, wholeNumber } from './quantities';
+import { attestReceiptCount, partitionReceiptLine, receiptCountCompatible, receiptQuantityChanges, sumReceiptBreakdown, wholeNumber } from './quantities';
 
 const format = new Intl.NumberFormat('es-ES');
 const find = (root, selector) => root.querySelector(selector);
@@ -67,7 +67,10 @@ export function updateReceiptQuantities(row, reason) {
     if (!mode) return;
     const usesTotal = mode.value === 'total';
     const values = readLine(row);
-    const changes = receiptQuantityChanges(values, mode.value, reason);
+    const manualBreakdown = reason === 'breakdown' || (row.dataset.receiptManualBreakdown === undefined
+        ? Boolean(values.full || values.peaks.length) : row.dataset.receiptManualBreakdown === 'true');
+    row.dataset.receiptManualBreakdown = String(manualBreakdown);
+    const changes = receiptQuantityChanges(values, mode.value, reason, manualBreakdown);
     if (changes.peaks) {
         assign(field(row, 'pallet-count'), values.unitsPerPallet && values.total ? changes.full : '');
         setPeaks(row, changes.peaks);
@@ -77,13 +80,10 @@ export function updateReceiptQuantities(row, reason) {
     }
 
     field(row, 'quantity').readOnly = !usesTotal;
-    field(row, 'pallet-count').readOnly = usesTotal;
     const peaks = peakFields(row);
-    peaks.forEach(input => { input.readOnly = usesTotal; });
-    row.querySelectorAll('[data-remove-peak]').forEach(button => { button.disabled = usesTotal; });
-    find(row, '[data-add-peak]').disabled = usesTotal || peaks.length >= 10;
+    find(row, '[data-add-peak]').disabled = peaks.length >= 10;
     field(row, 'quantity-help').textContent = usesTotal
-        ? 'Indica el total. Los palés y picos se calculan.'
+        ? 'Indica el total y ajusta la propuesta de palés y picos a la carga real.'
         : 'Indica los palés y picos. El total se calcula.';
     const recalculated = readLine(row);
     assign(field(row, 'pico-total'), recalculated.peaks.reduce((sum, amount) => sum + amount, 0) || '');
@@ -92,18 +92,25 @@ export function updateReceiptQuantities(row, reason) {
 
 function updatePhysicalEvidence(row, line, reason) {
     const count = number(row, 'observed-count');
-    const evidence = attestReceiptCount(line, count, reason === 'physical-confirmed' || line.accredited === count);
+    const distributionChanged = ['quantity', 'units', 'breakdown', 'catalog'].includes(reason);
+    const evidence = attestReceiptCount(line, count, reason === 'physical-confirmed' || (!distributionChanged && line.accredited === count));
     assign(field(row, 'physical-pallet-count'), evidence.accredited || '');
     assign(field(row, 'observed-pallet-count'), evidence.observed || '');
     const offer = find(row, '[data-use-proposed-count]');
-    const proposed = line.full > 0 && line.peaks.length === 0 && line.total === line.full * line.unitsPerPallet;
-    offer.hidden = !proposed || evidence.accredited > 0 || (count > 0 && count !== line.full);
-    const physicalPallets = line.full === 1 ? 'palé físico' : 'palés físicos';
-    offer.setAttribute('aria-label', proposed ? `Confirmar ${format.format(line.full)} ${physicalPallets}` : 'Confirmar recuento físico');
+    const candidate = count || (line.peaks.length ? 0 : line.full);
+    const compatible = receiptCountCompatible(line, candidate);
+    offer.hidden = !compatible || evidence.accredited > 0;
+    const physicalPallets = candidate === 1 ? 'palé físico' : 'palés físicos';
+    offer.setAttribute('aria-label', compatible ? `Confirmar ${format.format(candidate)} ${physicalPallets}` : 'Confirmar recuento físico');
+    const discrepancy = count > 0 && !compatible;
+    field(row, 'observed-count').setAttribute('aria-invalid', String(discrepancy));
     field(row, 'physical-help').textContent = evidence.accredited ? 'Recuento físico acreditado.'
-        : !offer.hidden ? 'Confirma si coincide con los palés que has contado.'
-            : evidence.observed ? 'Recuento observado. Para acreditar capacidad, concilia los palés completos.'
-                : line.peaks.length ? 'Indica el recuento real, incluidos los soportes de los picos.' : '';
+        : discrepancy ? 'El recuento no concilia. Revisa el total, los palés completos y los soportes de los picos.'
+            : !offer.hidden ? 'Confirma si coincide con los soportes que has contado.'
+                : line.peaks.length ? 'Cuenta los soportes reales, aunque varios picos compartan uno.' : '';
+    if (line.accredited !== evidence.accredited) {
+        field(row, 'physical-pallet-count').dispatchEvent(new Event('change', { bubbles: true }));
+    }
 }
 
 export function syncReceiptDestination(row, clientId, source = '') {
@@ -157,8 +164,9 @@ function lineState(row) {
     const item = value(row, 'item-id');
     const description = value(row, 'description');
     const entered = Boolean(sku || item || description || line.total);
-    const validBalance = (!line.full && !line.peaks.length)
-        || line.total === sumReceiptBreakdown(line.full, line.unitsPerPallet, line.peaks);
+    const validBalance = line.unitsPerPallet > 0
+        ? line.total === sumReceiptBreakdown(line.full, line.unitsPerPallet, line.peaks)
+        : !line.full && !line.peaks.length;
     const pending = entered && (!line.total || !(item || (sku && description)) || !validBalance || line.observed > 0
         || (!value(row, 'location') && !value(row, 'unlocated')) || row.dataset.reviewAi === 'true');
     return { ...line, sku, item, description, entered, pending, validBalance };
@@ -179,8 +187,15 @@ function updateLinePresentation(row) {
         ['Unidades de pico', format.format(entry.peaks.reduce((sum, amount) => sum + amount, 0))],
         ['Palés físicos acreditados', entry.accredited ? format.format(entry.accredited) : 'Pendiente'],
     ]);
+    const breakdown = sumReceiptBreakdown(entry.full, entry.unitsPerPallet, entry.peaks);
+    const mismatch = entry.unitsPerPallet
+        ? `El total indicado es ${format.format(entry.total)} uds y el desglose suma ${format.format(breakdown)} uds. Ajusta el total o la distribución.`
+        : 'Indica las unidades por palé para conciliar los palés completos y picos.';
+    const balanceHelp = field(row, 'balance-help');
+    balanceHelp.textContent = entry.validBalance ? '' : mismatch;
+    field(row, 'quantity').setAttribute('aria-invalid', String(!entry.validBalance));
     const output = field(row, 'warning');
-    const warning = !entry.validBalance ? 'El total difiere del paletizado. Revisa las cantidades.' : (row.dataset.aiWarning ?? '');
+    const warning = row.dataset.aiWarning ?? '';
     output.hidden = !warning;
     output.textContent = warning;
     find(row, '[data-line-split]').disabled = !entry.total || entry.total < 2 || !entry.validBalance;
@@ -221,6 +236,7 @@ function setSerials(row, serials) {
 
 function updateSplitRow(row, split, sourcePerPallet) {
     find(row, '[data-quantity-mode]').value = sourcePerPallet || split.peaks.length ? 'breakdown' : 'total';
+    row.dataset.receiptManualBreakdown = 'true';
     assign(field(row, 'quantity'), split.total);
     assign(field(row, 'units'), sourcePerPallet || '');
     assign(field(row, 'pallet-count'), split.full);
@@ -337,6 +353,7 @@ function importAi(workflow, button, createRow, rows, refresh) {
         assign(field(row, 'units'), line.units_per_pallet);
         assign(field(row, 'pallet-count'), line.full_pallets);
         setPeaks(row, (line.peaks ?? []).map(wholeNumber).filter(Boolean));
+        row.dataset.receiptManualBreakdown = String(Boolean(line.full_pallets || line.peaks?.length));
         setSerials(row, line.serial_numbers ?? []);
         find(row, '[data-quantity-mode]').value = line.full_pallets || line.peaks?.length ? 'breakdown' : 'total';
         row.dataset.reviewAi = 'true';
@@ -468,9 +485,8 @@ export function setupReceiptWorkflow(form, createRow) {
         if (button.matches('[data-use-ai-header]')) { importAiHeader(form, button); refresh(); }
         if (button.matches('[data-use-proposed-count]')) {
             const row = button.closest('[data-line-row]');
-            assign(field(row, 'observed-count'), number(row, 'pallet-count'));
+            if (!number(row, 'observed-count')) assign(field(row, 'observed-count'), number(row, 'pallet-count'));
             updateReceiptQuantities(row, 'physical-confirmed');
-            field(row, 'physical-pallet-count').dispatchEvent(new Event('change', { bubbles: true }));
         }
     });
 
@@ -496,9 +512,6 @@ export function setupReceiptWorkflow(form, createRow) {
             syncReceiptDestination(row, client.value, event.target.matches('[data-line-location]') ? 'location' : '');
         }
         if (row && event.target.matches('[data-quantity-mode]')) updateReceiptQuantities(row, 'mode');
-        if (row && event.target.matches('[data-line-observed-count]')) {
-            field(row, 'physical-pallet-count').dispatchEvent(new Event('change', { bubbles: true }));
-        }
         refresh();
     });
     form.addEventListener('receipt-lines-updated', refresh);

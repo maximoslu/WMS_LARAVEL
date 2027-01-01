@@ -208,7 +208,9 @@ body.brand-body.app-shell-body .receipt-workflow .goods-receipt-line-card { disp
     grid-column: 1 / -1;
     min-block-size: 1.25rem;
 }
-.receipt-quantity-guidance [data-line-physical-help]:empty { display: none; }
+.receipt-quantity-guidance :is([data-line-physical-help], [data-line-balance-help]):empty { display: none; }
+.receipt-quantity-guidance [data-line-balance-help] { flex-basis: 100%; }
+.receipt-workflow .receipt-quantity-fields .auth-input[aria-invalid="true"] { border-color: #9c5e1c; }
 .receipt-line-details [readonly],
 .receipt-workflow .receipt-quantity-fields .auth-input[readonly] { background-color: #f2f6f8; }
 

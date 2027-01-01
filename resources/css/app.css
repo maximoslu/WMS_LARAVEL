@@ -12285,19 +12285,28 @@ body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-row-act
 }
 
 body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(11rem, 1.65fr) repeat(2, minmax(8rem, 1fr)) auto;
+    gap: .45rem .55rem;
 }
 
 body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form .auth-field {
-    grid-column: span 2;
-}
-
-body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-search {
-    grid-column: span 3;
+    min-width: 0;
 }
 
 body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form .wms-filter-actions {
-    grid-column: span 3;
+    justify-self: end;
+    margin: 0;
+}
+
+body.brand-body.app-shell-body .goods-receipts-filter-form :is(.auth-input, .wms-filter-actions > *) {
+    box-sizing: border-box;
+    height: 2.3rem;
+    min-height: 2.3rem;
+}
+
+body.brand-body.app-shell-body .goods-receipts-filter-form .wms-filter-actions > * {
+    width: auto;
+    white-space: nowrap;
 }
 
 body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-empty-state {
@@ -12388,17 +12397,21 @@ body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-mobile-
 }
 
 @media (max-width: 1180px) {
-    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form .auth-field,
-    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-search,
+    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form .wms-filter-actions {
-        grid-column: span 4;
+        grid-column: 1 / -1;
     }
 }
 
 @media (max-width: 767px) {
-    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form .auth-field,
-    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-search,
-    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form .wms-filter-actions {
+    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body.brand-body.app-shell-body .goods-receipts-list-page .goods-receipts-filter-search {
         grid-column: 1 / -1;
     }
 

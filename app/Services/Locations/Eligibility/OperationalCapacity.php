@@ -211,7 +211,7 @@ final class OperationalCapacity
             ->orderBy('id')->when($batch->getConnection()->transactionLevel() > 0, fn ($query) => $query->sharedLock())->get(['id', 'contents']);
         $identified = $quantity > 0 && $labels->sum(fn (LogisticUnit $unit) => $unit->quantity()) === $quantity;
         $pallets ??= PalletCapacity::labelledPallets($quantity, $labels)['occupied']
-            ?? ($quantity === (int) $batch->quantity_units && $logisticUnitCodes === null ? $batch->evidencedPallets() : null);
+            ?? ($quantity === (int) $batch->quantity_units && $logisticUnitCodes === null ? $batch->evidencedPallets(allowPeaks: true) : null);
 
         return $this->receiptLoad($batch->item, $quantity, $identified ? $labels->count() : null,
             $this->occupation->unitHandled($batch) && $labels->isEmpty(), $pallets);

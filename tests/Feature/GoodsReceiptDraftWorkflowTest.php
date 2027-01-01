@@ -13,12 +13,14 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class GoodsReceiptDraftWorkflowTest extends TestCase
@@ -177,6 +179,88 @@ class GoodsReceiptDraftWorkflowTest extends TestCase
         $this->assertSame($sharedWithoutLocations->id, $received->sole(fn (StockPallet $batch) => $batch->location_id === null)->unlocated_warehouse_id);
         $this->assertSame(380, (int) StockPallet::query()->where('item_id', $otherItem->id)->sum('quantity_units'));
         $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    #[DataProvider('realPalletDistributions')]
+    public function test_receipt_uses_accredited_supports_and_preserves_every_peak(int $total, int $full, array $peaks, int $supports, bool $fromTotal): void
+    {
+        [$actor, $client] = $this->fixture();
+        $superadmin = User::factory()->withRole(Role::query()->where('slug', Role::SUPERADMIN)->sole())->create();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 1000]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $lane = Location::factory()->for($warehouse)->create(['code' => 'INC0052-CALLE']);
+        $locationCapacity = LocationCapacitySetting::query()->create(['location_id' => $lane->id, 'version' => 1, 'facts' => [
+            'logistic_units' => ['status' => 'accredited', 'source' => 'designer', 'value' => $supports + 1],
+        ]]);
+        $receipt = GoodsReceipt::factory()->for($client)->create(['created_by' => $actor->id, 'supplier_id' => null]);
+        $header = ['receipt_flow' => 1, 'receipt_step' => 3, 'client_id' => $client->id, 'notify_on_confirmation' => 0];
+        $line = ['item_id' => $item->id, 'lot' => 'INC0052-LOTE', 'location_id' => $lane->id,
+            'units_per_pallet' => 1000, 'pallet_count' => $full];
+        foreach ($peaks as $index => $units) {
+            $line['peak_'.($index + 1)] = $units;
+        }
+        if ($fromTotal) {
+            $line['quantity_units'] = $total;
+        }
+
+        $this->actingAs($actor)->put(route('goods-receipts.update', $receipt), $header + ['lines' => [
+            array_replace($line, ['quantity_units' => $total + 1, 'physical_pallet_count' => $supports]),
+        ]])->assertSessionHasErrors(['lines.0.quantity_units', 'lines.0.physical_pallet_count']);
+        $this->put(route('goods-receipts.update', $receipt), $header + ['lines' => [
+            $line + ['physical_pallet_count' => $full],
+        ]])->assertSessionHasErrors('lines.0.physical_pallet_count');
+
+        $this->put(route('goods-receipts.update', $receipt), $header + ['lines' => [
+            $line + ['observed_pallet_count' => $supports],
+        ]])->assertSessionHasNoErrors();
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasErrors('goods_receipt');
+        $this->assertDatabaseCount('stock_pallets', 0);
+
+        $this->put(route('goods-receipts.update', $receipt), $header + ['lines' => [
+            $line + ['physical_pallet_count' => $supports],
+        ]])->assertSessionHasNoErrors();
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasNoErrors();
+        $received = $receipt->lines()->sole();
+        $this->assertSame($total, $received->quantity_units);
+        $this->assertSame($full, $received->pallet_count);
+        $this->assertSame($peaks, $received->peakUnits());
+        $this->assertSame($supports, $received->physical_pallet_count);
+        $batch = StockPallet::query()->sole();
+        $this->assertSame($total, $batch->quantity_units);
+        $this->assertSame($full, $batch->full_pallets);
+        $this->assertSame(count($peaks), $batch->peaks_count);
+        $this->assertNull($batch->evidencedPallets());
+        $this->assertSame($supports, $batch->evidencedPallets(allowPeaks: true));
+
+        $extra = GoodsReceipt::factory()->for($client)->create(['created_by' => $actor->id, 'supplier_id' => null]);
+        $this->put(route('goods-receipts.update', $extra), $header + ['lines' => [[
+            'item_id' => $item->id, 'lot' => 'INC0052-LOTE', 'location_id' => $lane->id,
+            'units_per_pallet' => 1000, 'pallet_count' => 1, 'quantity_units' => 1000, 'physical_pallet_count' => 1,
+        ]]])->assertSessionHasNoErrors();
+        $locationCapacity->update(['facts' => ['logistic_units' => ['status' => 'accredited', 'source' => 'designer', 'value' => $supports]]]);
+        $this->patch(route('goods-receipts.confirm', $extra))->assertSessionHasErrors('goods_receipt');
+        $locationCapacity->update(['facts' => ['logistic_units' => ['status' => 'accredited', 'source' => 'designer', 'value' => $supports + 1]]]);
+        $this->patch(route('goods-receipts.confirm', $extra))->assertSessionHasNoErrors();
+        $this->assertSame($supports + 1, app(PalletCapacity::class)->read([$lane->id])->get($lane->id)['occupied']);
+
+        $this->actingAs($superadmin)->delete(route('goods-receipts.destroy', $extra))->assertSessionHasNoErrors();
+        $this->assertSame($supports, app(PalletCapacity::class)->read([$lane->id])->get($lane->id)['occupied']);
+        $this->assertSame($total, $batch->fresh()->quantity_units);
+        $this->actingAs($superadmin)->delete(route('goods-receipts.destroy', $receipt))->assertSessionHasNoErrors();
+        $this->assertSame(0, app(PalletCapacity::class)->read([$lane->id])->get($lane->id)['occupied']);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertSame(0, (int) InventoryMovement::query()->sum('units_delta'));
+        $this->assertSame(0, (int) InventoryMovement::query()->sum('warehouse_pallets_delta'));
+    }
+
+    public static function realPalletDistributions(): array
+    {
+        return [
+            '11.000 unidades, 10 completos y 2 picos independientes' => [11000, 10, [500, 500], 12, true],
+            '12 completos, 2 picos independientes y 13.000 unidades' => [13000, 12, [500, 500], 14, false],
+            'dos picos compartiendo un soporte' => [13000, 12, [500, 500], 13, true],
+            'cuatro picos que suman dos palés completos' => [12000, 10, [500, 500, 500, 500], 12, true],
+        ];
     }
 
     private function fixture(): array

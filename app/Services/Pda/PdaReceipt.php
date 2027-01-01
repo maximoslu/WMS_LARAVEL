@@ -209,10 +209,13 @@ final class PdaReceipt
             ]);
             if (array_key_exists('physical_pallet_count', $data)) {
                 $line->physical_pallet_count = $data['physical_pallet_count'];
+                if ($line->physical_pallet_count !== null) {
+                    $line->observed_pallet_count = null;
+                }
             }
             if ($line->physical_pallet_count !== null && PalletCapacity::declaredReceiptPallets($line,
                 $this->stock->receiptCapacity($line->item, $line), $data['quantity']) === null) {
-                $this->invalid('receipt_lines', 'El recuento debe coincidir con los palés completos de una línea sin picos.');
+                $this->invalid('receipt_lines', 'El recuento debe corresponder a los soportes de la distribución. Revisa los palés y picos en Entradas.');
             }
             $line->save();
         }

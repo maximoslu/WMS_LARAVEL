@@ -225,7 +225,7 @@ class GoodsReceiptStockApplicationService
         }
 
         $declared = $movement->metadata['declared_pallets'] ?? null;
-        if ($stockPallet->evidencedPallets() !== null && is_int($declared) && $warehousePallets === (float) $declared) {
+        if ($stockPallet->evidencedPallets(allowPeaks: true) !== null && is_int($declared) && $warehousePallets === (float) $declared) {
             $stockPallet->setPalletCountEvidence(true);
         }
         $stockPallet->forceFill([
@@ -347,6 +347,9 @@ class GoodsReceiptStockApplicationService
             : [0, []];
         $picoUnits = array_sum($peakUnits);
         $declaredPallets = PalletCapacity::declaredReceiptPallets($line, $unitsPerPallet, $quantityUnits);
+        if ($line->physical_pallet_count !== null && $declaredPallets === null) {
+            throw ValidationException::withMessages(['goods_receipt' => "Revisa la distribución y el recuento físico de la línea {$line->id} antes de confirmar."]);
+        }
 
         if ($unitsPerPallet > 0 && $fullPallets === 0 && $picoUnits === 0) {
             throw ValidationException::withMessages([
@@ -371,7 +374,7 @@ class GoodsReceiptStockApplicationService
         $existingWarehousePallets = $stockPallet->exists
             ? (float) ($stockPallet->warehouse_pallets ?? ((int) $stockPallet->full_pallets + (int) $stockPallet->peaks_count))
             : 0.0;
-        $nextWarehousePallets = $existingWarehousePallets + $fullPallets + count($peakUnits);
+        $nextWarehousePallets = $existingWarehousePallets + ($declaredPallets ?? ($fullPallets + count($peakUnits)));
         $knownBefore = $existingWarehousePallets === 0.0 && (int) $stockPallet->quantity_units === 0
             ? 0 : $this->operationalCapacity->stockLoad($stockPallet)->pallets;
 
@@ -568,7 +571,7 @@ class GoodsReceiptStockApplicationService
 
         /** @var StockPallet $keeper */
         $keeper = $batches->first();
-        if ($batches->every(fn (StockPallet $batch) => $batch->evidencedPallets() !== null)) {
+        if ($batches->every(fn (StockPallet $batch) => $batch->evidencedPallets(allowPeaks: true) !== null)) {
             $keeper->setPalletCountEvidence(true);
         }
         $duplicateIds = $batches->slice(1)->pluck('id')->all();

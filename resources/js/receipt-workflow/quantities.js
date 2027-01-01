@@ -13,14 +13,15 @@ export function sumReceiptBreakdown(full, unitsPerPallet, peaks) {
     return full * unitsPerPallet + peaks.reduce((total, units) => total + units, 0);
 }
 
-export function receiptQuantityChanges({ total, full, unitsPerPallet, peaks }, mode, reason) {
+export function receiptQuantityChanges({ total, full, unitsPerPallet, peaks }, mode, reason, manualBreakdown = false) {
     const needsBreakdown = total && unitsPerPallet && !full && !peaks.length;
-    if (mode === 'total' && (['quantity', 'units', 'catalog'].includes(reason) || (reason === undefined && needsBreakdown))) {
+    if (mode === 'total' && !manualBreakdown
+        && (['quantity', 'units', 'catalog'].includes(reason) || (reason === undefined && needsBreakdown))) {
         return proposeReceiptBreakdown(total, unitsPerPallet);
     }
 
     if (mode === 'breakdown') {
-        if (needsBreakdown && ['mode', 'units', 'catalog'].includes(reason)) {
+        if (!manualBreakdown && needsBreakdown && ['mode', 'units', 'catalog'].includes(reason)) {
             return proposeReceiptBreakdown(total, unitsPerPallet);
         }
         if (['units', 'breakdown', 'catalog'].includes(reason) && (unitsPerPallet || (!full && (peaks.length || reason === 'breakdown')))) {
@@ -31,9 +32,13 @@ export function receiptQuantityChanges({ total, full, unitsPerPallet, peaks }, m
     return {};
 }
 
-export function attestReceiptCount({ total, full, unitsPerPallet, peaks }, count, confirmed) {
-    const exact = count > 0 && count === full && total === count * unitsPerPallet && peaks.length === 0;
-    return exact && confirmed ? { accredited: count, observed: 0 } : { accredited: 0, observed: count };
+export function receiptCountCompatible({ total, full, unitsPerPallet, peaks }, count) {
+    return count > 0 && total > 0 && unitsPerPallet > 0 && total === sumReceiptBreakdown(full, unitsPerPallet, peaks)
+        && (peaks.length ? count > full : count === full);
+}
+
+export function attestReceiptCount(line, count, confirmed) {
+    return confirmed && receiptCountCompatible(line, count) ? { accredited: count, observed: 0 } : { accredited: 0, observed: count };
 }
 
 export function partitionReceiptLine(source, { fullOrUnits, peakIndexes, serials }) {

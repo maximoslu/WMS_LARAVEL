@@ -203,7 +203,7 @@ class StockPallet extends Model
                 $stockPallet->warehouse_pallets = (int) $stockPallet->full_pallets + (int) $stockPallet->peaks_count;
             }
 
-            if ($stockPallet->pallet_count_evidenced && ($stockPallet->evidencedPallets() === null
+            if ($stockPallet->pallet_count_evidenced && ($stockPallet->evidencedPallets(allowPeaks: true) === null
                 || (! $stockPallet->palletEvidenceProvided && $stockPallet->isDirty(['quantity_units', 'units_per_pallet', 'full_pallets', 'peaks_count', 'warehouse_pallets',
                     ...array_map(fn (int $number): string => 'peak_'.$number, range(1, self::MAX_PEAK_COLUMNS))])))) {
                 $stockPallet->pallet_count_evidenced = false;
@@ -231,11 +231,20 @@ class StockPallet extends Model
         $this->pallet_count_evidenced = $evidenced;
     }
 
-    public function evidencedPallets(): ?int
+    public function evidencedPallets(bool $allowPeaks = false): ?int
     {
         $quantity = (int) $this->quantity_units;
         $perPallet = (int) $this->units_per_pallet;
         $full = (int) $this->full_pallets;
+
+        if ($allowPeaks && $this->pallet_count_evidenced && (int) $this->peaks_count > 0) {
+            $supports = (float) $this->warehouse_pallets;
+            $peaks = self::explicitPeaks($this);
+
+            return $perPallet > 0 && count($peaks) === (int) $this->peaks_count
+                && $quantity === $full * $perPallet + array_sum($peaks)
+                && $supports === (float) (int) $supports && $supports > $full ? (int) $supports : null;
+        }
 
         return $this->pallet_count_evidenced && $quantity >= 0 && $perPallet > 0
             && (int) $this->peaks_count === 0 && $quantity === $full * $perPallet

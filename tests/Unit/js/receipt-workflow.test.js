@@ -6,7 +6,7 @@ test('el total propone palés completos y pico sin presumir soportes físicos', 
     assert.deepEqual(proposeReceiptBreakdown(3750, 240), { full: 15, peaks: [150] });
     assert.deepEqual(proposeReceiptBreakdown(3750, 0), { full: 0, peaks: [] });
     assert.equal(sumReceiptBreakdown(15, 240, [90, 60]), 3750);
-    assert.deepEqual(attestReceiptCount({ total: 3750, full: 15, unitsPerPallet: 240, peaks: [90, 60] }, 16, true),
+    assert.deepEqual(attestReceiptCount({ total: 3750, full: 15, unitsPerPallet: 240, peaks: [90, 60] }, 16, false),
         { accredited: 0, observed: 16 });
 });
 
@@ -37,6 +37,30 @@ test('mantiene el total sin paletizado y recupera su desglose al informar unidad
     assert.deepEqual(receiptQuantityChanges(line, 'breakdown', 'mode'), {});
     assert.deepEqual(receiptQuantityChanges({ ...line, unitsPerPallet: 190 }, 'breakdown', 'units'), { full: 10, peaks: [50] });
     assert.deepEqual(receiptQuantityChanges({ ...line, total: 50 }, 'breakdown', 'breakdown'), { total: 0 });
+});
+
+test('el modo total conserva la distribución declarada de 11000 y sus dos picos de 500', () => {
+    const line = { total: 11000, full: 10, unitsPerPallet: 1000, peaks: [500, 500] };
+    assert.deepEqual(proposeReceiptBreakdown(line.total, line.unitsPerPallet), { full: 11, peaks: [] });
+    for (const reason of ['quantity', 'units', 'breakdown', 'mode', 'catalog']) {
+        assert.deepEqual(receiptQuantityChanges(line, 'total', reason, true), {});
+    }
+    assert.deepEqual(receiptQuantityChanges(line, 'breakdown', 'mode', true), {});
+    assert.deepEqual(attestReceiptCount(line, 12, false), { accredited: 0, observed: 12 });
+    assert.deepEqual(attestReceiptCount(line, 12, true), { accredited: 12, observed: 0 });
+    assert.deepEqual(attestReceiptCount(line, 11, true), { accredited: 11, observed: 0 });
+    assert.deepEqual(attestReceiptCount(line, 10, true), { accredited: 0, observed: 10 });
+    assert.deepEqual(attestReceiptCount({ ...line, total: 10900 }, 12, true), { accredited: 0, observed: 12 });
+});
+
+test('el modo por palés conserva los picos cuando su suma alcanza o supera un palé completo', () => {
+    const line = { total: 12000, full: 12, unitsPerPallet: 1000, peaks: [500, 500] };
+    assert.deepEqual(receiptQuantityChanges(line, 'breakdown', 'breakdown', true), { total: 13000 });
+    assert.deepEqual(attestReceiptCount({ ...line, total: 13000 }, 14, true), { accredited: 14, observed: 0 });
+    const larger = { ...line, total: 14000, peaks: [700, 500, 800] };
+    assert.deepEqual(receiptQuantityChanges(larger, 'breakdown', 'breakdown', true), { total: 14000 });
+    assert.deepEqual(receiptQuantityChanges(larger, 'total', 'mode', true), {});
+    assert.deepEqual(attestReceiptCount(larger, 15, true), { accredited: 15, observed: 0 });
 });
 
 test('el reparto de palés y picos conserva unidades y respeta el pico que se eligió', () => {
