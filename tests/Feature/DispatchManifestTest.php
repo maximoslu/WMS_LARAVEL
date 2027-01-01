@@ -14,17 +14,22 @@ use App\Models\Item;
 use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
+use App\Models\ReceiptQuarantineCase;
 use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\RecordedLocationStock;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\LogisticUnits;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class DispatchManifestTest extends TestCase
@@ -69,7 +74,8 @@ final class DispatchManifestTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
-    public function test_complete_load_reuses_the_existing_dispatch_exactly_once_and_delivery_is_separate(): void
+    #[DataProvider('stockPlacement')]
+    public function test_complete_load_reuses_the_existing_dispatch_exactly_once_and_delivery_is_separate(bool $pendingPlacement): void
     {
         $this->travelTo(now()->setDate(2026, 12, 17));
         Storage::fake('local');
@@ -82,6 +88,9 @@ final class DispatchManifestTest extends TestCase
             'deca.public_base_url' => 'https://laboratorio.example.test',
         ]);
         [$record, $batch, $codes] = $this->prepared(1);
+        if ($pendingPlacement) {
+            $this->putInReception($batch);
+        }
         $record->update(['delivery_address_override' => true, 'delivery_address_text' => 'Destino ficticio']);
         $manifest = $this->manifest('LAB-A1');
         $this->actingAs($this->admin)->get(route('dispatch-manifests.index'))->assertOk()
@@ -120,6 +129,10 @@ final class DispatchManifestTest extends TestCase
         $movement = InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole();
         $this->assertSame(-10, $movement->units_delta);
         $this->assertSame($codes, $movement->metadata['logistic_unit_codes']);
+        $this->assertSame($this->warehouse->id, $movement->from_warehouse_id);
+        $this->assertSame($batch->fresh()->location_id, $movement->from_location_id);
+        $this->assertSame($pendingPlacement, $batch->fresh()->isPendingPlacement());
+        $this->assertDatabaseMissing('inventory_movements', ['movement_type' => InventoryMovement::TRANSFER]);
         $this->assertDatabaseCount('deca_documents', 1);
         $deca = $record->fresh()->decaDocument;
         $this->assertSame('LAB-A1', $deca->snapshot['tractor_plate']);
@@ -219,9 +232,13 @@ final class DispatchManifestTest extends TestCase
         $this->assertSame('15:00', $manifest->cutoff_at->format('H:i'));
     }
 
-    public function test_a_partially_prepared_order_can_ship_its_verified_load_and_keep_the_remaining_units(): void
+    #[DataProvider('stockPlacement')]
+    public function test_a_partially_prepared_order_can_ship_its_verified_load_and_keep_the_remaining_units(bool $pendingPlacement): void
     {
         [$dispatch, $batch, $codes] = $this->prepared(1);
+        if ($pendingPlacement) {
+            $this->putInReception($batch);
+        }
         $order = $this->linkOrder($dispatch, 20);
         $manifest = $this->manifest('LAB-PR');
         $this->assign($manifest, $dispatch);
@@ -235,6 +252,123 @@ final class DispatchManifestTest extends TestCase
         $this->assertSame(MerchandiseRequest::STATUS_PARTIALLY_FULFILLED, $order->fresh()->status);
         $this->assertSame(20, $batch->fresh()->quantity_units);
         $this->assertSame(-10, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole()->units_delta);
+    }
+
+    public function test_dispatch_combines_reception_and_a_physical_location_without_affecting_unrelated_capacity(): void
+    {
+        [$dispatch, $pending, $pendingCodes] = $this->prepared(1);
+        [$other, $located, $locatedCodes] = $this->prepared(1);
+        $other->lines()->update(['goods_dispatch_id' => $dispatch->id]);
+        $this->putInReception($pending);
+        $unrelatedLocation = Location::factory()->for($this->warehouse)->create();
+        StockPallet::factory()->for($this->client)->for($pending->item)->for($unrelatedLocation, 'location')->create([
+            'lot' => 'LAB-AJENO', 'quantity_units' => 30, 'units_per_pallet' => 10, 'peak_1' => 0,
+        ]);
+        $space = app(RecordedLocationStock::class);
+        $this->assertSame(30, $space->positiveProductUnits($unrelatedLocation, false));
+        $this->assertSame(30, $space->positiveProductUnits($located->location, false));
+        $locationCount = Location::query()->count();
+
+        $this->actingAs($this->admin)->get(route('dispatches.show', $dispatch))
+            ->assertOk()->assertSee(StockPallet::PENDING_PLACEMENT_NOTICE);
+        $manifest = $this->manifest('LAB-MIX');
+        $this->assign($manifest, $dispatch);
+        $this->loginPda();
+        foreach ([...$pendingCodes, ...$locatedCodes] as $code) {
+            $this->post(route('pda.dispatch-loading.scan', $manifest), ['code' => $code])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $this->post(route('pda.dispatch-loading.sign', $manifest), ['signed_name' => 'Carga ficticia', 'attestation' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(route('dispatch-manifests.depart', [$manifest, $dispatch]))
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(20, $pending->refresh()->quantity_units);
+        $this->assertSame(20, $located->refresh()->quantity_units);
+        $this->assertSame(20, $space->positiveProductUnits($located->location, false));
+        $this->assertSame(30, $space->positiveProductUnits($unrelatedLocation, false));
+        $this->assertSame($locationCount, Location::query()->count());
+        $movements = InventoryMovement::query()->orderBy('id')->get()->keyBy('stock_pallet_id');
+        $this->assertCount(2, $movements);
+        foreach ([$pending, $located] as $source) {
+            $this->assertSame(InventoryMovement::DISPATCH, $movements[$source->id]->movement_type);
+            $this->assertSame(-10, $movements[$source->id]->units_delta);
+            $this->assertSame($this->warehouse->id, $movements[$source->id]->from_warehouse_id);
+            $this->assertSame($source->location_id, $movements[$source->id]->from_location_id);
+        }
+    }
+
+    public function test_reception_does_not_make_blocked_or_quarantined_stock_available_for_departure(): void
+    {
+        [$dispatch, $batch] = $this->prepared(1);
+        $this->putInReception($batch);
+        $route = route('dispatches.update-status', $dispatch);
+        $batch->update(['status' => StockPallet::STATUS_BLOCKED]);
+        $this->actingAs($this->admin)->patchJson($route, ['status' => GoodsDispatch::STATUS_SENT])->assertUnprocessable();
+
+        DB::table('stock_pallets')->where('id', $batch->id)->update([
+            'status' => StockPallet::STATUS_AVAILABLE,
+            'blocked_reason' => ReceiptQuarantineCase::BATCH_MARKER.'1',
+        ]);
+        $this->patchJson($route, ['status' => GoodsDispatch::STATUS_SENT])->assertUnprocessable();
+        $this->assertSame(30, $batch->refresh()->quantity_units);
+        $this->assertSame(GoodsDispatch::STATUS_PREPARING, $dispatch->refresh()->status);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_reception_does_not_allow_dispatch_of_another_orders_reserved_stock_or_another_clients_stock(): void
+    {
+        [$dispatch, $batch, $codes] = $this->prepared(1);
+        $this->putInReception($batch);
+        $reservedOrder = MerchandiseRequest::factory()->for($this->client)->create();
+        $orderLine = $reservedOrder->lines()->create([
+            'item_id' => $batch->item_id, 'line_type' => 'pallet', 'units_per_pallet' => 10,
+            'requested_pallets' => 3, 'requested_units' => 30, 'lot' => $batch->lot,
+        ]);
+        $reservation = StockReservation::query()->create([
+            'client_id' => $this->client->id, 'merchandise_request_id' => $reservedOrder->id,
+            'merchandise_request_line_id' => $orderLine->id, 'stock_pallet_id' => $batch->id,
+            'logistic_unit_id' => $batch->logisticUnits()->where('code', $codes[0])->sole()->id, 'remaining_units' => 10,
+        ]);
+        $route = route('dispatches.update-status', $dispatch);
+        $this->actingAs($this->admin)->patchJson($route, ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertUnprocessable();
+        $this->assertSame(10, $reservation->refresh()->remaining_units);
+        $this->assertSame(30, $batch->refresh()->quantity_units);
+
+        $reservation->update(['logistic_unit_id' => null, 'remaining_units' => 30]);
+        $dispatch->lines()->sole()->allocations()->update(['logistic_unit_codes' => null]);
+        $this->patchJson($route, ['status' => GoodsDispatch::STATUS_SENT])->assertUnprocessable();
+        $this->assertSame(30, $reservation->refresh()->remaining_units);
+        $this->assertSame(30, $batch->refresh()->quantity_units);
+
+        $foreign = Client::factory()->create();
+        $foreignStock = StockPallet::factory()->for($foreign)->for(Item::factory()->for($foreign))->create([
+            'location_id' => null, 'unlocated_warehouse_id' => $this->warehouse->id,
+            'quantity_units' => 30, 'units_per_pallet' => 10, 'peak_1' => 0,
+        ]);
+        $dispatch->lines()->sole()->allocations()->update(['stock_pallet_id' => $foreignStock->id]);
+        $this->patchJson($route, ['status' => GoodsDispatch::STATUS_SENT])->assertUnprocessable();
+        $this->assertSame(30, $foreignStock->refresh()->quantity_units);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_reception_preserves_another_confirmed_preparation_even_if_reservations_are_disabled(): void
+    {
+        [$dispatch, $batch] = $this->prepared(1);
+        $this->putInReception($batch);
+        $other = GoodsDispatch::factory()->for($this->client)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
+        GoodsDispatchLine::factory()->for($other, 'dispatch')->for($batch->item)->create([
+            'stock_pallet_id' => $batch->id, 'lot' => $batch->lot, 'units_per_pallet' => 10,
+            'requested_pallets' => 3, 'requested_units' => 30, 'loaded_pallets' => 3,
+            'confirmed_at' => now(), 'confirmed_by' => $this->operator->id,
+        ]);
+
+        $this->assertNull($this->client->stock_reservations_enabled_at);
+        $this->actingAs($this->admin)->patchJson(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertUnprocessable();
+        $this->assertSame(30, $batch->refresh()->quantity_units);
+        $this->assertSame(GoodsDispatch::STATUS_PREPARING, $dispatch->refresh()->status);
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     public function test_reassignment_requires_reconciliation_and_a_carrier_can_report_and_sign_without_stock_effects(): void
@@ -409,6 +543,16 @@ final class DispatchManifestTest extends TestCase
         $dispatch->update(['type' => GoodsDispatch::TYPE_REQUEST, 'merchandise_request_id' => $order->id, 'shipment_sequence' => $sequence]);
 
         return $order;
+    }
+
+    public static function stockPlacement(): array
+    {
+        return ['calle' => [false], 'sin ubicar' => [true]];
+    }
+
+    private function putInReception(StockPallet $batch): void
+    {
+        $batch->update(['location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $this->warehouse->id]);
     }
 
     private function prepared(int $pallets): array

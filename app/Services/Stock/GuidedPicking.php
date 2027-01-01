@@ -143,9 +143,11 @@ final class GuidedPicking
                 'steps' => $plans->map(fn (array $plan) => [
                     'kind' => $plan['stock_reservation_id'] === null ? 'check' : 'physical',
                     'source_ref' => $plan['merchandise_request_line_id'], 'required' => true,
-                    'instruction' => $plan['stock_reservation_id'] === null
-                        ? 'Registra el saldo pendiente sin reserva apta.'
-                        : 'Coteja ubicación, artículo y cantidad antes de entregar a packing.',
+                    'instruction' => match (true) {
+                        $plan['stock_reservation_id'] === null => 'Registra el saldo pendiente sin reserva apta.',
+                        $plan['plan']['pending_placement'] ?? false => 'Identifica la partida en SIN UBICAR y confirma la cantidad antes de entregar a packing.',
+                        default => 'Coteja ubicación, artículo y cantidad antes de entregar a packing.',
+                    },
                 ])->all(),
             ]);
 
@@ -183,8 +185,7 @@ final class GuidedPicking
             ->when($crossDock, fn ($query) => $query->whereIn('id', DB::table('cross_dock_links')->select('stock_reservation_id')))
             ->where($usable)->orderBy('id')->get();
         $batches = StockPallet::query()->with(['item', 'location.warehouse'])->where('client_id', $order->client_id)
-            ->whereHas('location', fn ($query) => $query->where('warehouse_id', $warehouse)->where('active', true))
-            ->whereNotIn('location_id', DB::table('pilot_location_write_guards')->select('location_id'))
+            ->forGuidedPicking($warehouse)
             ->whereKey($reserved->pluck('stock_pallet_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $units = LogisticUnit::query()->inStock()->where('client_id', $order->client_id)
             ->whereKey($reserved->pluck('logistic_unit_id')->filter())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -235,7 +236,7 @@ final class GuidedPicking
                 $batch = $batches[$hold->stock_pallet_id];
                 if (! app(StockReservations::class)->matchesBatch($line, $batch)
                     || ($line->stock_pallet_id !== null && (int) $line->stock_pallet_id !== (int) $batch->id)
-                    || $this->availability->eligibleUnits($batch) < $hold->remaining_units) {
+                    || $batch->hasReceiptQuarantine() || $this->availability->eligibleUnits($batch) < $hold->remaining_units) {
                     continue;
                 }
 
@@ -276,7 +277,8 @@ final class GuidedPicking
                     'merchandise_request_line_id' => $line->id, 'stock_reservation_id' => $hold->id,
                     'stock_pallet_id' => $batch->id, 'planned_units' => $quantity,
                     'plan' => $base + [
-                        'location_id' => $batch->location_id, 'location' => $batch->location->code,
+                        'location_id' => $batch->location_id, 'location' => $batch->location?->code,
+                        ...($batch->isPendingPlacement() ? ['pending_placement' => true] : []),
                         'location_label' => $batch->fullLocationLabel(), 'lot' => $batch->lot,
                         'logistic_unit_id' => $unit?->id, 'logistic_unit' => $unit?->code,
                         'serials' => $serials, 'peak_slots' => $peakSlots,
@@ -292,7 +294,7 @@ final class GuidedPicking
             }
         }
 
-        return $logicalRoute ? app(GuidedPickingRoute::class)->improve($plans, $batches->pluck('location')->keyBy('id')) : $plans;
+        return $logicalRoute ? app(GuidedPickingRoute::class)->improve($plans, $batches->pluck('location')->filter()->keyBy('id')) : $plans;
     }
 
     public function step(OperationalTask $task, OperationalTaskStep $step): GuidedPickingLine
@@ -317,11 +319,19 @@ final class GuidedPicking
         }
 
         if ($quantity === 0 && $line->stock_reservation_id !== null) {
-            $location = Location::query()->catalog()->whereKey($plan['location_id'])->where('warehouse_id', $task->warehouse_id)
-                ->where('active', true)->sharedLock()->first();
-            if ($location === null || ! LocationCodeAlias::matches($location, $plan['location'])
-                || ! LocationCodeAlias::matches($location, $observation['location'] ?? null)) {
-                $this->invalid('Lee la ubicación donde comprobaste el faltante.');
+            if ($plan['pending_placement'] ?? false) {
+                $batch = StockPallet::query()->where('client_id', $task->client_id)->forGuidedPicking((int) $task->warehouse_id)
+                    ->pendingPlacement()->sharedLock()->find($line->stock_pallet_id);
+                if ($batch === null || filled($observation['location'] ?? null)) {
+                    $this->invalid('Comprueba el faltante en SIN UBICAR de la nave indicada.');
+                }
+            } else {
+                $location = Location::query()->catalog()->whereKey($plan['location_id'])->where('warehouse_id', $task->warehouse_id)
+                    ->where('active', true)->sharedLock()->first();
+                if ($location === null || ! LocationCodeAlias::matches($location, $plan['location'])
+                    || ! LocationCodeAlias::matches($location, $observation['location'] ?? null)) {
+                    $this->invalid('Lee la ubicación donde comprobaste el faltante.');
+                }
             }
         }
 
@@ -333,8 +343,11 @@ final class GuidedPicking
             $lot = $observation['lot'] ?? null;
             $plate = $observation['logistic_unit'] ?? null;
             $byLabel = $line->canConfirmByLabel() && ! $batch->serial_tracked && $plate === $plan['logistic_unit'];
+            $matchesLocation = $batch->isPendingPlacement()
+                ? blank($observation['location'] ?? null)
+                : LocationCodeAlias::matches($batch->location, $observation['location'] ?? null);
             if ((! ($byLabel && $article === null) && ! in_array($article, $codes, true))
-                || ! LocationCodeAlias::matches($batch->location, $observation['location'] ?? null)
+                || ! $matchesLocation
                 || ($plan['lot'] !== LotNormalizer::NO_LOT && ! ($byLabel && $lot === null) && $lot !== $plan['lot'])
                 || $plate !== $plan['logistic_unit']) {
                 $this->invalid('La lectura de artículo, ubicación, lote o matrícula no coincide con la partida reservada.');
@@ -370,19 +383,20 @@ final class GuidedPicking
     {
         $plan = $line->plan;
         $batch = StockPallet::query()->with(['location', 'item'])->where('client_id', $task->client_id)
-            ->lockForUpdate()->find($line->stock_pallet_id);
+            ->forGuidedPicking((int) $task->warehouse_id)->lockForUpdate()->find($line->stock_pallet_id);
         $hold = StockReservation::query()->active()->where('client_id', $task->client_id)
             ->where('merchandise_request_id', $task->source_id)->where('merchandise_request_line_id', $line->merchandise_request_line_id)
             ->where('stock_pallet_id', $line->stock_pallet_id)->lockForUpdate()->find($line->stock_reservation_id);
         abort_unless($batch && $hold && (int) $batch->item_id === $plan['item_id']
-            && (int) $batch->location_id === $plan['location_id'] && $batch->lot === $plan['lot']
-            && $batch->location?->active && (int) $batch->location->warehouse_id === (int) $task->warehouse_id
-            && LocationCodeAlias::matches($batch->location, $plan['location']) && $hold->remaining_units >= $quantity
+            && (int) $batch->location_id === (int) $plan['location_id'] && $batch->lot === $plan['lot']
+            && (($plan['pending_placement'] ?? false) ? $batch->isPendingPlacement()
+                : LocationCodeAlias::matches($batch->location, $plan['location']))
+            && $hold->remaining_units >= $quantity
             && $this->availability->eligibleUnits($batch) >= $quantity
             && array_diff($plan['serials'], $hold->serials ?? []) === []
             && $hold->logistic_unit_id === $plan['logistic_unit_id'], 409, 'La partida o su reserva cambió. Comprueba el faltante antes de continuar.');
         $batch->assertOutsideReceiptQuarantine('observations');
-        abort_if(DB::table('pilot_location_write_guards')->where('location_id', $batch->location_id)->sharedLock()->first(), 409,
+        abort_if($batch->location_id !== null && DB::table('pilot_location_write_guards')->where('location_id', $batch->location_id)->sharedLock()->first(), 409,
             'La ubicación pertenece a un perímetro protegido.');
         $unit = $hold->logistic_unit_id === null ? null : LogisticUnit::query()->inStock()->where('client_id', $task->client_id)
             ->where('stock_pallet_id', $batch->id)->lockForUpdate()->find($hold->logistic_unit_id);

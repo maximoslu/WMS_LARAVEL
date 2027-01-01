@@ -344,7 +344,7 @@ final class TaskCommands
                 break;
             case 'start':
             case 'resume':
-                $this->origins->requireLocatedDispatchStock($this->origins->resolve($task));
+                $this->origins->resolve($task);
                 $task->started_at ??= now();
                 $task->status = $running;
                 break;

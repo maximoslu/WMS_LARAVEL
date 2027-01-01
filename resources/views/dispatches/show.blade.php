@@ -58,6 +58,10 @@
         <div class="alert alert-error">{{ $errors->first() }}</div>
     @endif
 
+    @if ($dispatch->hasPendingPlacementStock())
+        <p class="dispatch-inline-help" role="status">{{ \App\Models\StockPallet::PENDING_PLACEMENT_NOTICE }}</p>
+    @endif
+
     @if ($dispatch->merchandiseRequest?->completed_with_shortfall)
         <div class="dispatch-inline-help">
             <strong>Pedido cerrado con mercancía sin cargar.</strong>

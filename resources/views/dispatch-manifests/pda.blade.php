@@ -59,6 +59,9 @@
                         <li>
                             <div>
                                 <strong>{{ $shipment->dispatch->dispatchNumber() }}</strong>
+                                @if ($shipment->dispatch->hasPendingPlacementStock())
+                                    <small>{{ \App\Models\StockPallet::PENDING_PLACEMENT_NOTICE }}</small>
+                                @endif
                                 @if ($orderProgress = $progress[$shipment->id] ?? null)
                                     <small>{{ $orderProgress['reference'] }} · {{ $orderProgress['served'] }} uds. expedidas</small>
                                     @if ($orderProgress['current'] > 0)

@@ -27,6 +27,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -3276,7 +3277,8 @@ class GoodsDispatchManagementTest extends TestCase
         $this->assertSame(1, InventoryMovement::query()->where('source_id', $dispatch->id)->where('movement_type', InventoryMovement::DISPATCH)->count());
     }
 
-    public function test_flujo_pedidos_pallet_y_pico_sigue_funcionando(): void
+    #[DataProvider('pendingPlacementOptions')]
+    public function test_flujo_pedidos_pallet_y_pico_sigue_funcionando(bool $pendingPlacement): void
     {
         Bus::fake();
         $this->seedBaseData();
@@ -3301,6 +3303,12 @@ class GoodsDispatchManagementTest extends TestCase
             'quantity_units' => 695,
             'peak_1' => 95,
         ]);
+        if ($pendingPlacement) {
+            $warehouse = Warehouse::factory()->for($client)->create();
+            foreach ([$palletStock, $peakStock] as $batch) {
+                $batch->update(['location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $warehouse->id]);
+            }
+        }
 
         $this->actingAs($cliente)
             ->post(route('merchandise-requests.store'), [
@@ -3353,6 +3361,21 @@ class GoodsDispatchManagementTest extends TestCase
         $this->assertSame(1.0, (float) $peakStock->fresh()->warehouse_pallets);
         $this->assertSame(GoodsDispatch::STATUS_SENT, $dispatch->fresh()->status);
         $this->assertSame(MerchandiseRequest::STATUS_SENT, $merchandiseRequest->fresh()->status);
+        if ($pendingPlacement) {
+            foreach ([[$palletStock, -80], [$peakStock, -95]] as [$batch, $units]) {
+                $this->assertTrue($batch->fresh()->isPendingPlacement());
+                $this->assertDatabaseHas('inventory_movements', [
+                    'movement_type' => InventoryMovement::DISPATCH, 'stock_pallet_id' => $batch->id, 'units_delta' => $units,
+                    'from_warehouse_id' => $warehouse->id, 'from_location_id' => null,
+                ]);
+            }
+            $this->assertDatabaseMissing('inventory_movements', ['movement_type' => InventoryMovement::TRANSFER]);
+        }
+    }
+
+    public static function pendingPlacementOptions(): array
+    {
+        return ['ubicación original' => [false], 'sin ubicar' => [true]];
     }
 
     public function test_required_units_blocks_finalizing_when_loaded_units_do_not_cover_need(): void

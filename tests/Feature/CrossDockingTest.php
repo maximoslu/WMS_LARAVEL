@@ -21,6 +21,7 @@ use App\Services\Stock\PackingStation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PickingWaveFixture;
 use Tests\TestCase;
 
@@ -28,7 +29,8 @@ final class CrossDockingTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admitted_receipt_reserves_picking_and_ships_the_same_lot_without_a_second_receipt(): void
+    #[DataProvider('receiptPlacement')]
+    public function test_admitted_receipt_reserves_picking_and_ships_the_same_lot_without_a_second_receipt(bool $pendingPlacement): void
     {
         config(['wms.picking_laboratory' => true, 'wms.order_process_laboratory' => true, 'deca.dispatch.enabled' => false]);
         ['admin' => $admin, 'operator' => $operator, 'client' => $client, 'warehouse' => $warehouse,
@@ -44,7 +46,9 @@ final class CrossDockingTest extends TestCase
         $version = $processes->publish($admin, $client->id, $warehouse->id, 'crossdock', []);
         $processes->assign($admin, $version, $order->id);
         $receipt = GoodsReceipt::factory()->for($client)->create(['status' => GoodsReceipt::STATUS_CONFIRMED, 'received_at' => today()]);
-        $receipt->lines()->create(['item_id' => $line->item_id, 'location_id' => $destination->id, 'sku' => $line->item->sku,
+        $receipt->lines()->create(['item_id' => $line->item_id,
+            'location_id' => $pendingPlacement ? null : $destination->id,
+            'unlocated_warehouse_id' => $pendingPlacement ? $warehouse->id : null, 'sku' => $line->item->sku,
             'description' => $line->item->description, 'lot' => 'DOCK-1', 'quantity_units' => 6, 'units_per_pallet' => 0,
             'pallet_count' => 0, 'pico_units' => 0]);
         DB::transaction(function () use ($receipt, $admin): void {
@@ -80,7 +84,8 @@ final class CrossDockingTest extends TestCase
         $step = $task->steps()->sole();
         $command('start_step', ['step_id' => $step->id]);
         $command('confirm_step', ['step_id' => $step->id, 'observations' => [
-            'quantity_units' => 6, 'location' => $destination->code, 'article' => $line->item->sku, 'lot' => 'DOCK-1',
+            'quantity_units' => 6, ...($pendingPlacement ? [] : ['location' => $destination->code]),
+            'article' => $line->item->sku, 'lot' => 'DOCK-1',
         ]]);
         $command('close');
         $this->assertSame(6, $run->fresh()->handoff['quantities'][$line->id]);
@@ -136,8 +141,19 @@ final class CrossDockingTest extends TestCase
         $manifestWorkflow->scan($manifest, $manifest->units()->sole()->code, $operator, $reader);
         $manifestWorkflow->sign($manifest, 'Entrega ficticia', $operator);
         app(GoodsDispatchWorkflowService::class)->changeStatus($dispatch->fresh(), GoodsDispatch::STATUS_SENT, $admin);
-        $this->assertSame(0, StockPallet::query()->findOrFail($received->stock_pallet_id)->quantity_units);
-        $this->assertSame(-6, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
+        $batch = StockPallet::query()->findOrFail($received->stock_pallet_id);
+        $this->assertSame(0, $batch->quantity_units);
+        $this->assertSame($pendingPlacement, $batch->isPendingPlacement());
+        $this->assertDatabaseHas('inventory_movements', [
+            'movement_type' => InventoryMovement::DISPATCH, 'stock_pallet_id' => $batch->id, 'units_delta' => -6,
+            'from_warehouse_id' => $warehouse->id, 'from_location_id' => $pendingPlacement ? null : $destination->id,
+            'lot' => 'DOCK-1',
+        ]);
         $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    public static function receiptPlacement(): array
+    {
+        return ['calle' => [false], 'sin ubicar' => [true]];
     }
 }

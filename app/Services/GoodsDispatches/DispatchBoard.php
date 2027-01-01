@@ -140,6 +140,7 @@ final class DispatchBoard
     private function pending(User $actor, array $filters)
     {
         // A vehicle can take a prepared departure only when all positive allocations have one known origin.
+        $warehouse = 'CASE WHEN stock.location_id IS NULL THEN stock.unlocated_warehouse_id ELSE location.warehouse_id END';
         $origins = DB::table('goods_dispatch_line_allocations as allocation')
             ->join('goods_dispatch_lines as line', 'line.id', '=', 'allocation.goods_dispatch_line_id')
             ->join('goods_dispatches as dispatch', 'dispatch.id', '=', 'line.goods_dispatch_id')
@@ -149,8 +150,8 @@ final class DispatchBoard
             ->where('dispatch.status', GoodsDispatch::STATUS_PREPARING)->whereNull('dispatch.stock_applied_at')
             ->where(fn (Query $quantity) => $quantity->where('allocation.loaded_pallets', '>', 0)->orWhere('allocation.loaded_partial_units', '>', 0))
             ->groupBy('dispatch.id', 'dispatch.client_id')
-            ->havingRaw('COUNT(DISTINCT location.warehouse_id) = 1 AND COUNT(location.warehouse_id) = COUNT(*)')
-            ->selectRaw('dispatch.id as dispatch_id, dispatch.client_id, MIN(location.warehouse_id) as warehouse_id');
+            ->havingRaw("COUNT(DISTINCT $warehouse) = 1 AND COUNT($warehouse) = COUNT(*)")
+            ->selectRaw("dispatch.id as dispatch_id, dispatch.client_id, MIN($warehouse) as warehouse_id");
 
         $query = $this->access->withinScopes($this->records()->joinSub($origins, 'origin', 'origin.dispatch_id', '=', 'goods_dispatches.id'),
             $actor, 'origin')

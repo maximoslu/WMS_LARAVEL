@@ -23,7 +23,6 @@ use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
 use App\Services\GoodsDispatches\StockDispatchAllocationService;
 use App\Services\Inventory\InventoryMovementService;
-use App\Services\OperationalTasks\TaskOrigin;
 use App\Services\Stock\StockAvailability;
 use App\Services\WarehouseVisual\WarehouseLocationReset;
 use Database\Seeders\RoleSeeder;
@@ -33,7 +32,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 final class WarehouseLocationResetTest extends TestCase
@@ -226,12 +224,10 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertSame(80, $line->fresh()->requested_units);
         $this->assertSame(80, $batch->fresh()->quantity_units);
         $this->assertTrue($location->fresh()->retired());
-        $this->expectException(ValidationException::class);
-        $this->expectExceptionMessage('mercancía pendiente de ubicar');
-        app(TaskOrigin::class)->requireLocatedDispatchStock($dispatch);
+        $this->assertTrue($dispatch->hasPendingPlacementStock());
     }
 
-    public function test_pending_placement_blocks_new_physical_dispatch_but_allows_historical_balance_repair(): void
+    public function test_pending_placement_preserves_origin_for_physical_dispatch_and_historical_balance_repair(): void
     {
         [$manager, $site, , $batch, $item] = $this->nave();
         $batch->update([
@@ -244,12 +240,23 @@ final class WarehouseLocationResetTest extends TestCase
             'stock_pallet_id' => $batch->id, 'requested_units' => 40, 'units_per_pallet' => 40, 'loaded_pallets' => 1,
         ]);
         $allocation = app(StockDispatchAllocationService::class);
-        $this->assertThrows(fn () => $allocation->apply($dispatch), ValidationException::class, 'Hay mercancía en SIN UBICAR');
+        $this->assertTrue($dispatch->hasPendingPlacementStock());
+        DB::transaction(fn () => $allocation->apply($dispatch));
+        $this->assertSame(40, $batch->refresh()->quantity_units);
+        $this->assertEquals(1, $batch->warehouse_pallets);
+        $this->assertTrue($batch->isPendingPlacement());
+        $this->assertSame($site->id, $batch->unlocated_warehouse_id);
+        $this->assertDatabaseHas('inventory_movements', [
+            'movement_type' => InventoryMovement::DISPATCH, 'stock_pallet_id' => $batch->id, 'units_delta' => -40,
+            'from_warehouse_id' => $site->id, 'from_location_id' => null,
+        ]);
+        $this->assertDatabaseMissing('inventory_movements', ['movement_type' => InventoryMovement::TRANSFER]);
+
         $dispatch->update(['status' => GoodsDispatch::STATUS_SENT]);
         $allocation->applyWarehousePalletsOnly($dispatch);
-        $this->assertSame(80, $batch->fresh()->quantity_units);
-        $this->assertEquals(1, $batch->fresh()->warehouse_pallets);
-        $this->assertTrue($batch->fresh()->isPendingPlacement());
+        $this->assertSame(40, $batch->refresh()->quantity_units);
+        $this->assertEquals(0, $batch->warehouse_pallets);
+        $this->assertTrue($batch->isPendingPlacement());
     }
 
     public function test_latest_saved_plan_replaces_the_catalog_twice_and_keeps_stock_available_to_its_warehouse(): void

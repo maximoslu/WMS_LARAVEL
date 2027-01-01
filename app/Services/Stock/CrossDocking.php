@@ -64,8 +64,7 @@ final class CrossDocking
             $receiptLine = $receipt->lines()->whereKey($movement->source_line_id)->firstOrFail();
             $batch = StockPallet::query()->where('client_id', $order->client_id)->where('active', true)
                 ->where('location_id', $movement->to_location_id)->where('item_id', $line->item_id)
-                ->whereHas('location', fn ($query) => $query->where('warehouse_id', $profile->warehouse_id)->where('active', true))
-                ->whereNotIn('location_id', DB::table('pilot_location_write_guards')->select('location_id'))
+                ->forGuidedPicking($profile->warehouse_id)
                 ->lockForUpdate()->findOrFail($movement->stock_pallet_id);
             $batch->assertOutsideReceiptQuarantine('movement_id');
             $this->check($movement->lot === $batch->lot && (int) $receiptLine->item_id === (int) $line->item_id
