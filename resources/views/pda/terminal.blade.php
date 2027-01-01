@@ -159,6 +159,7 @@
                             <legend>Preparación del pedido</legend>
                             <p data-pda-picking-matricula class="pda-help"></p>
                             <p data-pda-picking-quick class="pda-help" hidden>Lee la ubicación y la matrícula. Confirma la cantidad cuando hayas comprobado la mercancía.</p>
+                            <p data-pda-picking-placement-notice hidden></p>
                             <label data-pda-picking-location-row>Código de ubicación <input data-pda-picking-location data-picking-code="location" maxlength="512" autocomplete="off"></label>
                             <label data-pda-picking-article-row>Código de artículo <input data-pda-picking-article data-picking-code="article" maxlength="512" autocomplete="off"></label>
                             <label data-pda-picking-lot-row>Lote leído <input data-pda-picking-lot data-picking-code="lot" maxlength="512" autocomplete="off"></label>

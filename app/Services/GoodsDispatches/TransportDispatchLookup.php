@@ -16,7 +16,7 @@ final class TransportDispatchLookup
         $positive = fn (Builder $allocation) => $allocation->where(fn (Builder $quantity) => $quantity
             ->where('loaded_pallets', '>', 0)->orWhere('loaded_partial_units', '>', 0));
         $sameOrigin = fn (Builder $stock) => $stock->where('client_id', $clientId)
-            ->whereHas('location', fn (Builder $location) => $location->where('warehouse_id', $warehouseId));
+            ->inWarehouse($warehouseId);
 
         return GoodsDispatch::query()->where('client_id', $clientId)->where('status', GoodsDispatch::STATUS_PREPARING)
             ->whereNull('stock_applied_at')->whereNull('deca_document_id')

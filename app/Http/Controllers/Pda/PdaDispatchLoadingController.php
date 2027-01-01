@@ -43,7 +43,10 @@ final class PdaDispatchLoadingController extends Controller
     public function show(Request $request, int $manifest, MerchandiseRequestFulfillmentService $fulfillment): View
     {
         $context = $this->identity->context($request);
-        $record = $this->scope($context)->with('transportService', 'shipments.units', 'shipments.dispatch.merchandiseRequest')
+        $record = $this->scope($context)->with([
+            'transportService', 'shipments.units', 'shipments.dispatch.merchandiseRequest',
+            'shipments.dispatch.lines.stockPallet', 'shipments.dispatch.lines.allocations.stockPallet',
+        ])
             ->findOrFail($manifest);
         $progress = [];
         foreach ($record->shipments as $shipment) {

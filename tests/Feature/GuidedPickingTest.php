@@ -31,12 +31,18 @@ use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\GuidedPickingFixture;
 use Tests\TestCase;
 
 class GuidedPickingTest extends TestCase
 {
     use RefreshDatabase;
+
+    public static function firstPalletPlacement(): array
+    {
+        return ['calle' => [false], 'sin ubicar' => [true]];
+    }
 
     public function test_board_sorts_by_urgency_and_date_and_rejects_an_ungranted_scope(): void
     {
@@ -115,12 +121,18 @@ class GuidedPickingTest extends TestCase
         $this->getJson(route('pda.tasks.show', $runs[3]->task))->assertNotFound();
     }
 
-    public function test_order_is_picked_on_the_pda_and_handed_off_with_shortages_without_stock_movements(): void
+    #[DataProvider('firstPalletPlacement')]
+    public function test_order_is_picked_on_the_pda_and_handed_off_with_shortages_without_stock_movements(bool $pendingPlacement): void
     {
         $this->withoutVite();
         config(['wms.picking_laboratory' => true]);
         ['admin' => $admin, 'order' => $order, 'warehouse' => $warehouse, 'scope' => $scope,
             'operator' => $operator, 'records' => $records] = GuidedPickingFixture::make();
+        if ($pendingPlacement) {
+            $records['LOTE-P']['stock']->update([
+                'location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $warehouse->id,
+            ]);
+        }
         $startingStock = StockPallet::query()->sum('quantity_units');
         $startingHeld = StockReservation::query()->sum('remaining_units');
         $parameters = ['order_id' => $order->id, 'warehouse_id' => $warehouse->id, 'operator_id' => $operator->id, 'operation_key' => (string) Str::uuid()];
@@ -201,9 +213,13 @@ class GuidedPickingTest extends TestCase
             $request = $payload($input + ['action' => 'confirm_step', 'observations' => $observations]);
             if ($index === 0) {
                 $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('step.picking.fast_label', true)
-                    ->assertJsonPath('step.locations.0.location', $plan->plan['location'].' · '.$plan->plan['location_label']);
-                $this->postJson($route, array_replace($request, ['observations' => ['quantity_units' => 0, 'shortage' => 'Palé no localizado']]))
-                    ->assertUnprocessable();
+                    ->assertJsonPath('step.locations.0.location', $pendingPlacement
+                        ? $plan->plan['location_label'] : $plan->plan['location'].' · '.$plan->plan['location_label'])
+                    ->assertJsonPath('step.picking.placement_notice', $pendingPlacement ? StockPallet::PENDING_PLACEMENT_NOTICE : null);
+                if (! $pendingPlacement) {
+                    $this->postJson($route, array_replace($request, ['observations' => ['quantity_units' => 0, 'shortage' => 'Palé no localizado']]))
+                        ->assertUnprocessable();
+                }
                 $this->postJson($route, array_replace($request, ['observations' => ['location' => 'OTRA'] + $observations]))
                     ->assertUnprocessable();
                 $this->assertNotSame(OperationalTaskStep::CONFIRMED, $step->fresh()->status);
@@ -213,9 +229,11 @@ class GuidedPickingTest extends TestCase
                 $this->postJson($route, array_replace($request, ['observations' => ['lot' => 'LOTE-AJENO'] + $quick]))
                     ->assertUnprocessable();
                 $request['observations'] = $quick;
-                $location = Location::query()->findOrFail($plan->plan['location_id']);
-                LocationCodeAlias::remember($location, $location->code);
-                $location->update(['code' => 'PRU-CALLE-101']);
+                if (! $pendingPlacement) {
+                    $location = Location::query()->findOrFail($plan->plan['location_id']);
+                    LocationCodeAlias::remember($location, $location->code);
+                    $location->update(['code' => 'PRU-CALLE-101']);
+                }
             }
             $receipt = $this->postJson($route, $request)->assertOk()
                 ->assertJsonPath('confirmation.quantity_units', $observations['quantity_units'])->json();
@@ -316,6 +334,9 @@ class GuidedPickingTest extends TestCase
         $this->assertDatabaseHas('guided_picking_shortages', ['missing_units' => 3, 'released_units' => 0]);
 
         [$late, $early] = GuidedPickingFixture::alternatives($records['LOTE-NUEVO']['stock']);
+        if ($pendingPlacement) {
+            $early->update(['location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $warehouse->id]);
+        }
         DB::table('stock_pallets')->where('id', $early->id)->update(['peak_1' => 2]);
         $this->get(route('picking.index', ['stage' => 'incident', 'proposal' => $run->id]))
             ->assertOk()->assertSee('ALT-TARDIO')->assertDontSee('ALT-PREFERENTE');
@@ -344,7 +365,8 @@ class GuidedPickingTest extends TestCase
             $input = ['step_id' => $line->step->id, 'assignment_id' => $nextAssignment];
             $this->postJson($nextRoute, $nextPayload($input + ['action' => 'start_step']))->assertOk();
             $this->postJson($nextRoute, $nextPayload($input + ['action' => 'confirm_step', 'observations' => [
-                'quantity_units' => $line->planned_units, 'location' => $line->plan['location'],
+                'quantity_units' => $line->planned_units,
+                ...($line->plan['location'] !== null ? ['location' => $line->plan['location']] : []),
                 'article' => $line->plan['sku'], 'lot' => $line->plan['lot'],
             ]]))->assertOk();
         }

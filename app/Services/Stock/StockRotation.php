@@ -66,7 +66,7 @@ final class StockRotation
 
     /**
      * Allocate the confirmed quantity using the same eligible inventory as rotation.
-     * With no configured policy the inventory is ordered by ascending batch ID.
+     * Order demand uses FIFO when the client has no configured rotation policy.
      */
     public function allocateUnits(GoodsDispatch $dispatch, GoodsDispatchLine $line): array
     {
@@ -78,7 +78,11 @@ final class StockRotation
             $this->invalid("La referencia {$line->sku} exige verificar números de serie.");
         }
 
-        $batches = $this->inventory->batches($dispatch, collect([$line->item_id]), lock: true);
+        $batches = $this->inventory->batches($dispatch, collect([$line->item_id]), lock: true, forOrder: $line->source_request_line_id !== null);
+        if ($line->source_request_line_id !== null && $dispatch->client->stock_rotation_policy === null
+            && $dispatch->stock_rotation_confirmation === null) {
+            $batches = $batches->sortBy(fn ($batch) => StockRotationPolicy::Fifo->priority($batch))->values();
+        }
         $stock = $this->inventory->snapshot($batches, null, current: true);
         $allocations = [];
 

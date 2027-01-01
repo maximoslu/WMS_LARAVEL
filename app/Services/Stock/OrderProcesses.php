@@ -142,7 +142,7 @@ final class OrderProcesses
         $this->check($loaded->isNotEmpty() && $loaded->every(function ($line) use ($assignment): bool {
             $batches = $line->allocations->isEmpty() ? collect([$line->stockPallet]) : $line->allocations->pluck('stockPallet');
 
-            return $batches->every(fn ($batch) => $batch?->location?->warehouse_id === $assignment->warehouse_id);
+            return $batches->every(fn ($batch) => $batch?->stockWarehouseId() === $assignment->warehouse_id);
         }), 'Coteja todas las partidas de la carga con la nave de la versión asignada.');
         $checklist = $this->checklist($dispatch, $assignment);
         $this->check($checklist['next'] === null, 'Completa el proceso de la versión asignada antes de expedir.');
@@ -154,7 +154,7 @@ final class OrderProcesses
             foreach ($lines->filter(fn ($line) => $line->loadedUnitsTotal() > 0) as $line) {
                 $batches = $line->allocations->isEmpty() ? collect([$line->stockPallet]) : $line->allocations->pluck('stockPallet');
                 $this->check($batches->isNotEmpty() && $batches->every(fn ($batch) => $batch
-                    && $batch->location?->warehouse_id === $assignment->warehouse_id
+                    && $batch->stockWarehouseId() === $assignment->warehouse_id
                     && ($assignment->template === 'serial' ? $batch->serial_tracked
                         : ($batch->shelf_life['expiry'] ?? ShelfLife::UNKNOWN) !== ShelfLife::UNKNOWN)),
                     'La plantilla necesita lotes con caducidad registrada o partidas trazadas por serie en esta nave.');

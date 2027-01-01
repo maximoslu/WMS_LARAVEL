@@ -98,7 +98,7 @@ final class StockReservations
                 $this->invalid('La reserva procede de una entrada de cross-docking. Concilia la tanda para modificarla.');
             }
             if ($continuation !== null) {
-                abort_unless((int) $batch->location?->warehouse_id === (int) $continuation->task->warehouse_id, 404);
+                abort_unless($batch->stockWarehouseId() === (int) $continuation->task->warehouse_id, 404);
             }
             $this->validateOrder($order, $line, $batch, $reservation, $quantity);
             if ($reservation->exists && $this->hasPreparedUnits($lineId)
@@ -144,11 +144,8 @@ final class StockReservations
             ]);
         }
 
-        if ($dispatch->client->stock_reservations_enabled_at === null) {
-            return;
-        }
-
         $batches = StockPallet::query()->where('client_id', $dispatch->client_id)
+            ->when($dispatch->client->stock_reservations_enabled_at === null, fn ($query) => $query->pendingPlacement())
             ->whereKey($batchIds)->with('item')->orderBy('id')->lockForUpdate()->get();
         $preparations = $this->availability->preparations($batches->pluck('id'));
         $holds = StockReservation::query()->active()->whereIn('stock_pallet_id', $batches->modelKeys())
@@ -161,7 +158,7 @@ final class StockReservations
                 continue;
             }
 
-            $eligible = $this->availability->eligibleUnits($batch);
+            $eligible = $batch->hasReceiptQuarantine() ? 0 : $this->availability->eligibleUnits($batch);
             $entries = $holds->get($batch->id, collect());
             $before = $loads->where('dispatch_id', '!=', $dispatch->id);
             if ($eligible === 0 && (int) $batch->quantity_units > 0) {
@@ -180,7 +177,8 @@ final class StockReservations
             }
 
             $occupied = $loads->sum('units') + $entries->sum('remaining_units') - $this->availability->preparedOverlap($entries, $loads);
-            if ($occupied > max($eligible, $current->sum('units'))) {
+            $limit = $batch->isPendingPlacement() ? $eligible : max($eligible, $current->sum('units'));
+            if ($occupied > $limit) {
                 $this->invalid('La preparación ocuparía las unidades reservadas o preparadas de otra demanda.');
             }
         }
@@ -209,12 +207,13 @@ final class StockReservations
 
         $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
             ->orderBy('id')->lockForUpdate()->get();
-        if ($active->isEmpty() && $dispatch->client->stock_reservations_enabled_at === null) {
+        if ($active->isEmpty() && $dispatch->client->stock_reservations_enabled_at === null && ! $batch->isPendingPlacement()) {
             return;
         }
 
         $registered = (int) $batch->getOriginal('quantity_units');
-        if ($physicalUnits > 0 && $this->availability->eligibleUnits($batch, $registered) === 0) {
+        $eligible = $this->availability->eligibleUnits($batch, $registered);
+        if ($physicalUnits > 0 && ($eligible === 0 || ($batch->isPendingPlacement() && $physicalUnits > $eligible))) {
             $this->invalid('La partida no es elegible para la expedición.');
         }
 
@@ -262,7 +261,8 @@ final class StockReservations
         $otherLoads = $this->availability->preparations(collect([$batch->id]))->get($batch->id, collect())
             ->where('dispatch_id', '!=', $dispatch->id);
         $preparedUnreserved = $otherLoads->sum('units') - $this->availability->preparedOverlap($active, $otherLoads);
-        if ($active->sum('remaining_units') + $preparedUnreserved > max(0, $registered - $physicalUnits)) {
+        $availableAfterDispatch = ($batch->isPendingPlacement() ? $eligible : $registered) - $physicalUnits;
+        if ($active->sum('remaining_units') + $preparedUnreserved > max(0, $availableAfterDispatch)) {
             $this->invalid('La carga ocuparía unidades reservadas para otra demanda o identidad.');
         }
     }

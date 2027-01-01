@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 final class StockAvailability
 {
-    public function eligibleUnits(StockPallet $batch, ?int $registeredUnits = null): int
+    public function eligibleUnits(StockPallet $batch, ?int $registeredUnits = null, ?int $pendingCount = null): int
     {
         $item = $batch->item;
         $expiry = $batch->shelf_life['expiry'] ?? ShelfLife::UNKNOWN;
@@ -29,11 +29,23 @@ final class StockAvailability
             return 0;
         }
 
-        $pendingCount = GuidedPicking::enabled() ? (int) DB::table('guided_picking_shortages')
-            ->where('stock_pallet_id', $batch->id)->whereNull('reconciled_at')->where('released_units', '>', 0)
-            ->when(DB::transactionLevel() > 0, fn ($query) => $query->sharedLock())->get(['released_units'])->sum('released_units') : 0;
+        $pendingCount ??= $this->pendingGuidedShortages(collect([$batch->id]))->get($batch->id, 0);
 
         return max(0, ($registeredUnits ?? (int) $batch->quantity_units) - $pendingCount);
+    }
+
+    public function pendingGuidedShortages(Collection $batchIds): Collection
+    {
+        if ($batchIds->isEmpty() || ! GuidedPicking::enabled()) {
+            return collect();
+        }
+
+        return DB::table('guided_picking_shortages')->whereIn('stock_pallet_id', $batchIds)
+            ->whereNull('reconciled_at')->where('released_units', '>', 0)
+            ->orderBy('stock_pallet_id')->orderBy('id')
+            ->when(DB::transactionLevel() > 0, fn ($query) => $query->sharedLock())
+            ->get(['stock_pallet_id', 'released_units'])->groupBy('stock_pallet_id')
+            ->map(fn (Collection $rows): int => (int) $rows->sum('released_units'));
     }
 
     /** @param iterable<StockPallet> $batches */

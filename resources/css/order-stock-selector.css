@@ -1,0 +1,40 @@
+.order-stock-selector {
+    grid-column: 1 / -1;
+    min-width: 0;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.order-stock-selector[hidden],
+.order-stock-controls [hidden] {
+    display: none;
+}
+
+.order-stock-reference,
+.order-stock-batch-info {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.order-stock-batch-info {
+    font-size: 0.85rem;
+}
+
+.order-stock-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.5rem;
+}
+
+.order-stock-controls select {
+    min-width: 0;
+    width: 100%;
+}
+
+@media (max-width: 600px) {
+    .order-stock-controls {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.3rem;
+    }
+}

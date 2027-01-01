@@ -24,6 +24,8 @@ class StockPallet extends Model
 
     public const MAX_PEAK_COLUMNS = 10;
 
+    public const PENDING_PLACEMENT_NOTICE = 'Esta mercancía está pendiente de ubicación física. Puede prepararse y expedirse directamente desde su nave';
+
     public const STATUS_AVAILABLE = 'available';
 
     public const STATUS_BLOCKED = 'blocked';
@@ -251,9 +253,14 @@ class StockPallet extends Model
             && (float) $this->warehouse_pallets === (float) $full ? $full : null;
     }
 
+    public function hasReceiptQuarantine(): bool
+    {
+        return str_starts_with((string) $this->getRawOriginal('blocked_reason'), ReceiptQuarantineCase::BATCH_MARKER);
+    }
+
     public function assertOutsideReceiptQuarantine(string $field = 'stock'): void
     {
-        if (str_starts_with((string) $this->getRawOriginal('blocked_reason'), ReceiptQuarantineCase::BATCH_MARKER)) {
+        if ($this->hasReceiptQuarantine()) {
             throw ValidationException::withMessages([
                 $field => 'La partida está en cuarentena de entrada. Administración debe resolverla desde el albarán.',
             ]);
@@ -301,6 +308,23 @@ class StockPallet extends Model
             ->whereHas('location', fn (Builder $location) => $location->where('warehouse_id', $warehouseId))
             ->orWhere(fn (Builder $unlocated) => $unlocated->whereNull('location_id')
                 ->where('unlocated_warehouse_id', $warehouseId)));
+    }
+
+    public function stockWarehouseId(): ?int
+    {
+        return $this->location_id === null ? $this->unlocated_warehouse_id : $this->location?->warehouse_id;
+    }
+
+    public function scopeForGuidedPicking(Builder $query, int $warehouseId): Builder
+    {
+        return $query->where(fn (Builder $origin) => $origin
+            ->where(fn (Builder $physical) => $physical
+                ->whereHas('location', fn (Builder $location) => $location->where('warehouse_id', $warehouseId)->where('active', true))
+                ->whereNotIn('location_id', DB::table('pilot_location_write_guards')->select('location_id')))
+            ->orWhere(fn (Builder $pending) => $pending->pendingPlacement()
+                ->where('unlocated_warehouse_id', $warehouseId)
+                ->whereHas('unlocatedWarehouse', fn (Builder $warehouse) => $warehouse->where('active', true)
+                    ->where(fn (Builder $owner) => $owner->whereNull('client_id')->orWhereColumn('warehouses.client_id', 'stock_pallets.client_id')))));
     }
 
     public function canSplitLooseUnits(): bool
@@ -459,6 +483,27 @@ class StockPallet extends Model
                     ->orWhere('peaks_count', '>', 0)
                     ->orWhere('warehouse_pallets', '>', 0);
             });
+    }
+
+    public function scopeEligibleOrderStock(Builder $query, int $clientId): Builder
+    {
+        $warehouse = fn (Builder $query) => $query->where('active', true)
+            ->where(fn (Builder $owners) => $owners->whereNull('client_id')->orWhere('client_id', $clientId));
+
+        return $query->where('stock_pallets.client_id', $clientId)
+            ->where(fn (Builder $query) => $query
+                ->whereHas('location', fn (Builder $location) => $location->catalog()->where('active', true)
+                    ->whereHas('warehouse', $warehouse))
+                ->orWhere(fn (Builder $unlocated) => $unlocated->whereNull('location_id')
+                    ->where(fn (Builder $site) => $site->whereNull('unlocated_warehouse_id')
+                        ->orWhereHas('unlocatedWarehouse', $warehouse))))
+            ->whereNotExists(fn ($pending) => $pending->selectRaw('1')->from('pilot_guided_moves')
+                ->whereColumn('pilot_guided_moves.stock_pallet_id', 'stock_pallets.id')
+                ->whereNotNull('waiting_location_id')->whereNull('inventory_movement_id'))
+            ->where('active', true)->where('status', self::STATUS_AVAILABLE)
+            ->where('stock_category', '!=', self::CATEGORY_MISC)
+            ->where(fn (Builder $query) => $query->whereNull('blocked_reason')
+                ->orWhere('blocked_reason', 'not like', ReceiptQuarantineCase::BATCH_MARKER.'%'));
     }
 
     public function scopeWithLocation(Builder $query): Builder

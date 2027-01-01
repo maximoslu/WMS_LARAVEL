@@ -7,6 +7,8 @@ import './dispatch-deca';
 import './global-search';
 import './operational-tables';
 import './order-selection';
+import '../css/order-stock-selector.css';
+import { bindOrderStockSelector, orderStockLineKey } from './order-stock-selector';
 import './inbound-notices';
 import './goods-receipt-documents';
 import './location-recommendations';
@@ -925,17 +927,15 @@ const setupMerchandiseRequestBuilder = () => {
     const quantityLabelNode = form.querySelector('[data-request-picker-label]');
     const addButton = form.querySelector('[data-request-add-selected]');
     const submitButton = form.querySelector('[data-request-submit]');
-    const preview = form.querySelector('[data-request-selection-preview]');
     const allowRequiredUnits = form.dataset.allowRequiredUnits === '1';
     const initialItems = parseJsonNode('[data-request-selected-items]', form);
-    const cache = new Map(initialItems.map((item) => [String(item.variant_key ?? item.id), item]));
     const lines = new Map(initialItems
         .filter((item) => Number.isFinite(Number(item.selected_quantity)) && Number(item.selected_quantity) > 0)
-        .map((item) => [String(item.variant_key ?? item.id), {
+        .map((item) => [orderStockLineKey(item), {
             ...item,
             selected_quantity: Number(item.selected_quantity),
         }]));
-    let selectedItemKey = '';
+    let selectedItem = null;
 
     const setFeedback = (message, type = 'default') => {
         feedback.textContent = message;
@@ -944,14 +944,15 @@ const setupMerchandiseRequestBuilder = () => {
     };
 
     const syncHiddenInputs = () => {
-        hiddenInputs.innerHTML = Array.from(lines.values()).map((item) => {
-            const key = normalizeVariantKey(item.variant_key ?? item.id);
+        hiddenInputs.innerHTML = Array.from(lines.values()).map((item, index) => {
+            const key = index;
 
             return [
                 `<input type="hidden" name="lines[${key}][item_id]" value="${escapeHtml(item.item_id)}">`,
                 `<input type="hidden" name="lines[${key}][line_type]" value="${escapeHtml(item.line_type)}">`,
                 `<input type="hidden" name="lines[${key}][stock_pallet_id]" value="${escapeHtml(item.stock_pallet_id ?? '')}">`,
                 `<input type="hidden" name="lines[${key}][stock_peak_index]" value="${escapeHtml(item.stock_peak_index ?? '')}">`,
+                `<input type="hidden" name="lines[${key}][stock_lot]" value="${escapeHtml(item.stock_lot ?? '')}">`,
                 `<input type="hidden" name="lines[${key}][quantity]" value="${escapeHtml(item.selected_quantity)}">`,
                 item.line_type === 'box' ? `<input type="hidden" name="lines[${key}][box_name]" value="${escapeHtml(item.box_name)}">
                     <input type="hidden" name="lines[${key}][box_factor]" value="${escapeHtml(item.box_factor)}">` : '',
@@ -980,14 +981,14 @@ const setupMerchandiseRequestBuilder = () => {
             quantityInput.value = '1';
             quantityInput.max = '';
             quantityInput.min = '1';
-            preview.innerHTML = renderVariantPreview(null);
+
             return;
         }
 
         quantityInput.value = '1';
         quantityInput.min = '1';
         quantityInput.max = item.quantity_max ? String(item.quantity_max) : '';
-        preview.innerHTML = renderVariantPreview(item, 1);
+
     };
 
     const selectedItems = () => Array.from(lines.values());
@@ -1016,7 +1017,7 @@ const setupMerchandiseRequestBuilder = () => {
         syncHiddenInputs();
 
         summaryRows.innerHTML = selected.map((line, index) => {
-            const key = escapeHtml(line.variant_key ?? line.id);
+            const key = escapeHtml(orderStockLineKey(line));
             const maxAttribute = line.quantity_max ? `max="${escapeHtml(line.quantity_max)}"` : '';
             const usesUnits = line.line_type === 'unit' || line.line_type === 'box';
             const palletValue = line.line_type === 'pallet' || usesUnits ? line.selected_quantity : 0;
@@ -1041,7 +1042,7 @@ const setupMerchandiseRequestBuilder = () => {
                 <div class="merchandise-request-line-ref">
                     <strong>${escapeHtml(line.sku)}</strong>
                     <span>${escapeHtml(line.description)}</span>
-                    <small>${escapeHtml(formatVariantUnits(line))}${line.order_demand ? '' : ` · ${escapeHtml(line.lot ? `Lote ${line.lot}` : 'NO LOTE')}${escapeHtml(location)}`}</small>
+                    <small>${escapeHtml(line.line_type === 'peak' && !line.stock_peak_index ? 'Picos por orden de entrada' : formatVariantUnits(line))} · ${escapeHtml(line.lot === 'NO LOTE' ? 'Sin lote' : line.lot ? 'Lote ' + line.lot : 'Cualquier lote')}${escapeHtml(location)}${line.stock_pallet_id ? ' · Partida #' + escapeHtml(line.stock_pallet_id) : ' · Partida automática'}</small>
                     ${line.quantity_max != null ? `<small>Disponibles para añadir: ${escapeHtml(formatRequestedQuantity(line, Math.max(0, line.quantity_max - line.selected_quantity)))}</small>` : ''}
                 </div>
                 <label class="auth-field merchandise-request-line-quantity">
@@ -1072,37 +1073,32 @@ const setupMerchandiseRequestBuilder = () => {
         }).join('');
     };
 
+    const selector = bindOrderStockSelector(form, (item) => {
+        selectedItem = item;
+        updatePickerForItem(item);
+    }, setFeedback);
+    let referenceSelected = false;
+    const resetReference = () => {
+        referenceSelected = false;
+        selector.reset();
+        setFeedback('Busca una referencia.');
+    };
     const autocomplete = createAutocomplete(form.querySelector('[data-request-item-picker]'), {
         preventImplicitSubmit: true,
-        buildParams: () => ({
-            client_id: form.dataset.clientId ?? '',
-            active_only: '1',
-            limit: '10',
-        }),
-        renderOption: (item) => renderVariantAutocompleteOption(item),
-        hasSelection: () => selectedItemKey !== '',
+        buildParams: () => ({ client_id: form.dataset.clientId ?? '', catalog: '1' }),
+        renderOption: (item) => '<div class="wms-autocomplete-option"><strong>'
+            + escapeHtml(item.sku) + '</strong><p>' + escapeHtml(item.description) + '</p></div>',
+        hasSelection: () => referenceSelected,
         onSelect: (item) => {
-            selectedItemKey = String(item.variant_key ?? item.id);
-            cache.set(selectedItemKey, item);
-            updatePickerForItem(item);
-            setFeedback(`${item.sku} lista.`, 'success');
-            quantityInput.focus();
-            quantityInput.select();
+            referenceSelected = true;
+            void selector.select(item);
         },
-        onInputChange: () => {
-            selectedItemKey = '';
-            updatePickerForItem(null);
-            setFeedback('Busca una referencia.');
-        },
-        onClear: () => {
-            selectedItemKey = '';
-            updatePickerForItem(null);
-            setFeedback('Busca una referencia.');
-        },
+        onInputChange: resetReference,
+        onClear: resetReference,
     });
 
     addButton.addEventListener('click', () => {
-        const item = cache.get(selectedItemKey);
+        const item = selectedItem;
         const quantity = quantityInput.type === 'text'
             ? parseOrderUnitQuantity(quantityInput.value)
             : parsePositiveInteger(quantityInput.value);
@@ -1117,8 +1113,9 @@ const setupMerchandiseRequestBuilder = () => {
             return;
         }
 
-        const currentQuantity = lines.get(selectedItemKey)?.selected_quantity ?? 0;
-        const nextQuantity = item.line_type === 'peak' ? 1 : currentQuantity + quantity;
+        const key = orderStockLineKey(item);
+        const currentQuantity = lines.get(key)?.selected_quantity ?? 0;
+        const nextQuantity = item.stock_peak_index ? 1 : currentQuantity + quantity;
         const max = item.quantity_max ?? (item.line_type === 'unit' ? maxOrderUnits : Infinity);
 
         if (nextQuantity > max) {
@@ -1126,7 +1123,7 @@ const setupMerchandiseRequestBuilder = () => {
             return;
         }
 
-        lines.set(selectedItemKey, {
+        lines.set(key, {
             ...item,
             selected_quantity: nextQuantity,
         });

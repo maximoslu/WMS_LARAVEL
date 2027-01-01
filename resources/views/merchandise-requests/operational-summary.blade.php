@@ -1,7 +1,6 @@
 @php($progress = $detail['progress'])
 <section class="surface-card compact-card order-operation-card" aria-labelledby="order-summary-title">
     <h3 id="order-summary-title">Resumen operativo</h3>
-    <x-shipment-progress :progress="$progress" />
     <dl class="order-operation-grid">
         <div>
             <dt>Solicitadas</dt>
@@ -42,6 +41,10 @@
             </div>
         @endif
     </dl>
+    <x-shipment-progress :progress="$progress" class="order-detail-progress" />
+    @if (! $isClient && filled($merchandiseRequest->remainder_close_reason))
+        <p>Motivo del cierre con unidades sin servir · {{ $merchandiseRequest->remainder_close_reason }}</p>
+    @endif
     @if ($progress['reserved_units'] > 0 && $progress['prepared_units'] > 0)
         <p>Una unidad preparada puede seguir reservada hasta la expedición.</p>
     @endif

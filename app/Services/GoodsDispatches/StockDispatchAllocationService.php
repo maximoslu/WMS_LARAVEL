@@ -13,6 +13,7 @@ use App\Services\Inventory\InventoryMovementService;
 use App\Services\Stock\CommercialHandling;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\PackingRecipientChecks;
+use App\Services\Stock\StockAvailability;
 use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
@@ -115,6 +116,7 @@ class StockDispatchAllocationService
         $selectedPeaks = $allocation->selectedPeakUnitsByIndex();
         $logisticUnits = app(LogisticUnits::class);
         $unitsPerPallet = (int) ($allocation->units_per_pallet ?: $stockPallet->units_per_pallet ?: $line->units_per_pallet);
+        $this->guardPendingPlacementQuantity($dispatch, $line, $stockPallet, $loadedPallets * $unitsPerPallet + $loadedPartialUnits);
 
         if ($line->box_package !== null && $codes !== []) {
             // The delivery note keeps the box count, while stock consumes the complete labelled positions.
@@ -147,7 +149,7 @@ class StockDispatchAllocationService
                 : 0;
         }
 
-        if (($line->box_package !== null || $line->automatic_unit_allocation || $stockPallet->serial_tracked || $codes !== [])
+        if (($stockPallet->isPendingPlacement() || $line->box_package !== null || $line->automatic_unit_allocation || $stockPallet->serial_tracked || $codes !== [])
             && ($missingPallets > 0 || $missingPartialUnits > 0)) {
             throw $this->insufficientStockError($line);
         }
@@ -218,7 +220,12 @@ class StockDispatchAllocationService
         $this->requireSerialAllocation($stockPallet);
         $before = $this->movements->snapshot($stockPallet);
 
-        $missingUnits = $this->applyPartialUnitsToStockPallet($stockPallet, $line, $units, [], 0, $dispatch->client->allowsUnitStockDeficit());
+        $this->guardPendingPlacementQuantity($dispatch, $line, $stockPallet, $units);
+        $missingUnits = $this->applyPartialUnitsToStockPallet($stockPallet, $line, $units, [], 0,
+            $dispatch->client->allowsUnitStockDeficit() && ! $stockPallet->isPendingPlacement());
+        if ($stockPallet->isPendingPlacement() && $missingUnits > 0) {
+            throw $this->insufficientStockError($line);
+        }
         $this->reservations->consume($stockPallet, $dispatch, $line, $units - $missingUnits, [], [], $user, $correlationId, 'partial');
 
         $stockPallet->save();
@@ -372,6 +379,10 @@ class StockDispatchAllocationService
             $availablePallets = min($remaining, max(0, (int) $stockPallet->full_pallets));
             $unitsPerPallet = (int) ($stockPallet->units_per_pallet ?: $line->units_per_pallet);
             $this->guardUnitsPerPallet($line, $unitsPerPallet);
+            $this->guardPendingPlacementQuantity($dispatch, $line, $stockPallet, $remaining * $unitsPerPallet);
+            if ($stockPallet->isPendingPlacement() && $availablePallets < $remaining) {
+                throw $this->insufficientStockError($line);
+            }
             if ($stockPallet->evidencedPallets() !== null) {
                 $stockPallet->setPalletCountEvidence(true);
             }
@@ -416,15 +427,16 @@ class StockDispatchAllocationService
             if ($remaining <= 0) {
                 break;
             }
-            $this->requireSerialAllocation($batch);
-
+            $unitsPerPallet = (int) ($batch->units_per_pallet ?: $line->units_per_pallet);
             $take = min($remaining, (int) $batch->full_pallets);
-
+            if ($batch->isPendingPlacement()) {
+                $take = min($take, intdiv($this->pendingPlacementAvailableUnits($dispatch, $batch), max(1, $unitsPerPallet)));
+            }
             if ($take <= 0) {
                 continue;
             }
 
-            $unitsPerPallet = (int) ($batch->units_per_pallet ?: $line->units_per_pallet);
+            $this->requireSerialAllocation($batch);
             $before = $this->movements->snapshot($batch);
             if ($batch->evidencedPallets() !== null) {
                 $batch->setPalletCountEvidence(true);
@@ -704,12 +716,24 @@ class StockDispatchAllocationService
                 'status' => 'No se puede enviar la salida: una linea hace referencia a stock de otro cliente.',
             ]);
         }
-        if ($stockPallet->isPendingPlacement()
-            && in_array($dispatch->status, [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING], true)) {
-            throw ValidationException::withMessages([
-                'status' => 'Hay mercancía en SIN UBICAR. Reubícala en su nave antes de confirmar la salida física.',
-            ]);
+    }
+
+    private function guardPendingPlacementQuantity(GoodsDispatch $dispatch, GoodsDispatchLine $line, StockPallet $batch, int $units): void
+    {
+        if ($batch->isPendingPlacement() && $units > $this->pendingPlacementAvailableUnits($dispatch, $batch)) {
+            throw $this->insufficientStockError($line);
         }
+    }
+
+    private function pendingPlacementAvailableUnits(GoodsDispatch $dispatch, StockPallet $batch): int
+    {
+        $warehouse = $batch->unlocatedWarehouse()->sharedLock()->first();
+        if (! $warehouse?->active || ($warehouse->client_id !== null && (int) $warehouse->client_id !== (int) $dispatch->client_id)
+            || $batch->hasReceiptQuarantine()) {
+            return 0;
+        }
+
+        return app(StockAvailability::class)->eligibleUnits($batch);
     }
 
     private function insufficientStockError(GoodsDispatchLine $line): ValidationException

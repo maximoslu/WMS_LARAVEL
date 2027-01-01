@@ -24,6 +24,7 @@ use App\Services\MerchandiseRequests\MerchandiseRequestCreationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
+use App\Services\MerchandiseRequests\OrderStockSelection;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockAvailability;
 use App\Support\MerchandiseRequestCsv;
@@ -171,7 +172,7 @@ class MerchandiseRequestController extends Controller
 
     public function create(
         Request $request,
-        StockVariantCatalog $variantCatalog,
+        OrderStockSelection $selection,
         MerchandiseRequestScheduleService $scheduleService,
     ): View {
         $user = $request->user();
@@ -218,7 +219,7 @@ class MerchandiseRequestController extends Controller
                 ->where('active', true)
                 ->exists(),
             'selectedItems' => $selectedClient instanceof Client
-                ? $variantCatalog->hydrateSelections(old('lines', old('quantities', [])), (int) $selectedClient->id, forOrder: true)
+                ? $selection->hydrate(old('lines', old('quantities', [])), $selectedClient, $isClient)
                 : [],
             'client' => $selectedClient,
             'clients' => $canChooseClient ? Client::query()->where('active', true)->orderBy('name')->get() : collect(),
@@ -238,7 +239,7 @@ class MerchandiseRequestController extends Controller
         ]);
     }
 
-    public function searchItems(Request $request, StockVariantCatalog $variantCatalog): JsonResponse
+    public function searchItems(Request $request, StockVariantCatalog $variantCatalog, OrderStockSelection $selection): JsonResponse
     {
         $user = $request->user();
         $isClient = $user->hasRole(Role::CLIENTE);
@@ -252,10 +253,15 @@ class MerchandiseRequestController extends Controller
             ? (int) $user->client_id
             : $request->integer('client_id');
 
-        if ($clientId <= 0 || ! Client::query()->whereKey($clientId)->where('active', true)->exists()) {
+        $client = Client::query()->where('active', true)->find($clientId);
+        if ($client === null) {
             return response()->json([
                 'data' => [],
             ]);
+        }
+
+        if ($request->filled('item_id')) {
+            return response()->json(['data' => $selection->detail($clientId, $request->integer('item_id'), $isClient)]);
         }
 
         $search = trim((string) ($request->string('search')->value() ?: $request->string('q')->value()));
@@ -266,9 +272,12 @@ class MerchandiseRequestController extends Controller
             ]);
         }
 
-        return response()->json([
-            'data' => $variantCatalog->search($search, $clientId, 15, true, true, forOrder: true, includeBoxes: true),
-        ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rows = $request->boolean('catalog') || ($isClient && ! $client->show_storage_occupancy_to_client)
+            ? $selection->search($clientId, $search)
+            : array_map(fn (array $row) => $selection->visibleVariant($row, $client, $isClient),
+                $variantCatalog->search($search, $clientId, 15, true, true, forOrder: true, includeBoxes: true));
+
+        return response()->json(['data' => $rows], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     public function store(
@@ -315,7 +324,7 @@ class MerchandiseRequestController extends Controller
     public function editDraft(
         Request $request,
         MerchandiseRequest $merchandiseRequest,
-        StockVariantCatalog $variantCatalog,
+        OrderStockSelection $selection,
         MerchandiseRequestScheduleService $scheduleService,
     ): View {
         $this->authorizeDraftAccess($request, $merchandiseRequest);
@@ -328,10 +337,8 @@ class MerchandiseRequestController extends Controller
                 ->where('client_id', $merchandiseRequest->client_id)
                 ->where('active', true)
                 ->exists(),
-            'selectedItems' => $variantCatalog->hydrateSelections(
-                old('lines', $this->linePayloadForBuilder($merchandiseRequest)),
-                (int) $merchandiseRequest->client_id,
-                forOrder: true,
+            'selectedItems' => $selection->hydrate(
+                old('lines', $this->linePayloadForBuilder($merchandiseRequest)), $client, $request->user()->hasRole(Role::CLIENTE),
             ),
             'client' => $client,
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
@@ -509,7 +516,7 @@ class MerchandiseRequestController extends Controller
             'batchAvailability' => app(StockAvailability::class)->forBatches($batches),
             'canEditDraft' => $canEditDraft,
             'selectedItems' => $canAddInternalLine
-                ? app(StockVariantCatalog::class)->hydrateSelections(old('lines', []), (int) $merchandiseRequest->client_id, forOrder: true)
+                ? app(OrderStockSelection::class)->hydrate(old('lines', []), $merchandiseRequest->client, false)
                 : [],
             'searchEndpoint' => route('merchandise-requests.items.search'),
             'navigationSections' => WmsNavigation::sectionsForUser($user),
@@ -577,6 +584,7 @@ class MerchandiseRequestController extends Controller
                     'item_id' => $line['item_id'],
                     'stock_pallet_id' => $line['stock_pallet_id'],
                     'line_type' => $line['line_type'],
+                    'box_package' => $line['box_package'] ?? null,
                     'stock_peak_index' => $line['stock_peak_index'],
                     'lot' => $line['lot'],
                     'destination_location' => $line['destination_location'],
@@ -926,6 +934,7 @@ class MerchandiseRequestController extends Controller
             'item_id' => $resolvedLine['item_id'],
             'stock_pallet_id' => $resolvedLine['stock_pallet_id'],
             'line_type' => $resolvedLine['line_type'],
+            'box_package' => $resolvedLine['box_package'] ?? null,
             'stock_peak_index' => $resolvedLine['stock_peak_index'],
             'sku' => $resolvedLine['sku'],
             'description' => $resolvedLine['description'],
