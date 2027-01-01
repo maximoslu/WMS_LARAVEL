@@ -13,6 +13,24 @@ export function sumReceiptBreakdown(full, unitsPerPallet, peaks) {
     return full * unitsPerPallet + peaks.reduce((total, units) => total + units, 0);
 }
 
+export function receiptQuantityChanges({ total, full, unitsPerPallet, peaks }, mode, reason) {
+    const needsBreakdown = total && unitsPerPallet && !full && !peaks.length;
+    if (mode === 'total' && (['quantity', 'units', 'catalog'].includes(reason) || (reason === undefined && needsBreakdown))) {
+        return proposeReceiptBreakdown(total, unitsPerPallet);
+    }
+
+    if (mode === 'breakdown') {
+        if (needsBreakdown && ['mode', 'units', 'catalog'].includes(reason)) {
+            return proposeReceiptBreakdown(total, unitsPerPallet);
+        }
+        if (['units', 'breakdown', 'catalog'].includes(reason) && (unitsPerPallet || (!full && (peaks.length || reason === 'breakdown')))) {
+            return { total: sumReceiptBreakdown(full, unitsPerPallet, peaks) };
+        }
+    }
+
+    return {};
+}
+
 export function attestReceiptCount({ total, full, unitsPerPallet, peaks }, count, confirmed) {
     const exact = count > 0 && count === full && total === count * unitsPerPallet && peaks.length === 0;
     return exact && confirmed ? { accredited: count, observed: 0 } : { accredited: 0, observed: count };
