@@ -54,6 +54,21 @@ class ConsolidateStockBatchesCommandTest extends TestCase
         ]);
     }
 
+    public function test_a_peak_with_ledger_history_keeps_its_source_batch(): void
+    {
+        [, $item] = $this->makeLegacyRows();
+        $tracedBatch = StockPallet::query()->where('item_id', $item->id)->where('peaks_count', 1)->sole();
+        $movement = InventoryMovement::query()->where('idempotency_key', 'test:consolidation-reference')->sole();
+        $movement->update(['stock_pallet_id' => $tracedBatch->id, 'peaks_delta' => [500]]);
+        $this->artisan('wms:consolidate-stock-batches --apply')
+            ->expectsOutputToContain('hay reservas o posiciones de pico trazadas')
+            ->assertSuccessful();
+
+        $this->assertSame(3, StockPallet::query()->where('item_id', $item->id)->where('active', true)->count());
+        $this->assertSame($tracedBatch->id, $movement->fresh()->stock_pallet_id);
+        $this->assertSame([1 => 500], $tracedBatch->fresh()->peakPositions());
+    }
+
     /**
      * @return array{0: Client, 1: Item}
      */

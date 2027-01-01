@@ -358,6 +358,22 @@ class StockPallet extends Model
             : [];
     }
 
+    public function hasReferencesPreventingPeakRemap(): bool
+    {
+        if ($this->reservations()->active()->exists()) {
+            return true;
+        }
+
+        if ($this->peakPositions() === []) {
+            return false;
+        }
+
+        return InventoryMovement::query()->where('stock_pallet_id', $this->id)->whereNotNull('peaks_delta')->exists()
+            || MerchandiseRequestLine::query()->where('stock_pallet_id', $this->id)->whereNotNull('stock_peak_index')->exists()
+            || GoodsDispatchLine::query()->where('stock_pallet_id', $this->id)->whereNotNull('stock_peak_index')->exists()
+            || GoodsDispatchLineAllocation::query()->where('stock_pallet_id', $this->id)->whereJsonLength('selected_peaks', '>', 0)->exists();
+    }
+
     public function logisticUnits(): HasMany
     {
         return $this->hasMany(LogisticUnit::class);

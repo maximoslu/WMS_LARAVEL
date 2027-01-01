@@ -122,7 +122,8 @@ class ConsolidateStockBatchesCommand extends Command
             'quantity_units' => (int) $rows->sum(fn (StockPallet $row): int => (int) $row->quantity_units),
             'warehouse_pallets' => (float) $rows->sum(fn (StockPallet $row): float => (float) ($row->warehouse_pallets ?? 0)),
             'peaks' => $peaks,
-            'conflict' => null,
+            'conflict' => $rows->slice(1)->contains(fn (StockPallet $row): bool => $row->hasReferencesPreventingPeakRemap())
+                ? 'hay reservas o posiciones de pico trazadas' : null,
             'rows' => $rows->values(),
         ];
     }
@@ -141,7 +142,8 @@ class ConsolidateStockBatchesCommand extends Command
             ->get();
 
         if ($rows->count() < 2
-            || $rows->contains(fn (StockPallet $row) => $row->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null)) {
+            || $rows->contains(fn (StockPallet $row) => $row->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null)
+            || $rows->slice(1)->contains(fn (StockPallet $row): bool => $row->hasReferencesPreventingPeakRemap())) {
             return;
         }
 

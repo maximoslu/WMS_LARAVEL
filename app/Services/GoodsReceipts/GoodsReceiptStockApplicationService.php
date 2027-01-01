@@ -568,12 +568,18 @@ class GoodsReceiptStockApplicationService
 
         /** @var StockPallet $keeper */
         $keeper = $batches->first();
+        $duplicates = $batches->slice(1);
+        if ($duplicates->contains(fn (StockPallet $batch): bool => $batch->hasReferencesPreventingPeakRemap())) {
+            // Apply this receipt to the existing keeper without remapping a historical position.
+            return $keeper;
+        }
+
         if ($batches->every(fn (StockPallet $batch) => $batch->evidencedPallets() !== null)) {
             $keeper->setPalletCountEvidence(true);
         }
-        $duplicateIds = $batches->slice(1)->pluck('id')->all();
+        $duplicateIds = $duplicates->pluck('id')->all();
         $peaks = $keeper->peakPositions();
-        foreach ($batches->slice(1) as $batch) {
+        foreach ($duplicates as $batch) {
             $peaks = PeakBreakdown::append($peaks, array_values($batch->peakPositions()));
         }
 

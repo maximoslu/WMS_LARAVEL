@@ -297,7 +297,8 @@ class LotCanonicalizationService
             return false;
         }
 
-        return true;
+        return ! $group->sortBy(fn (StockPallet $stock): array => [$stock->getRawOriginal('lot') === LotNormalizer::NO_LOT ? 0 : 1, $stock->id])
+            ->slice(1)->contains(fn (StockPallet $stock): bool => $stock->hasReferencesPreventingPeakRemap());
     }
 
     private function stockGroupConflictReason(Collection $group): string
@@ -314,7 +315,7 @@ class LotCanonicalizationService
             return 'No se consolida automaticamente: ubicacion/almacen ambiguo sin location_id.';
         }
 
-        return 'No se consolida automaticamente: no mantiene identidad fisica compatible.';
+        return 'Las reservas o posiciones de pico trazadas requieren conservar sus partidas de origen.';
     }
 
     private function normalizeStockGroupLots(Collection $group): int
