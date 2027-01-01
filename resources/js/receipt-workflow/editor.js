@@ -29,7 +29,7 @@ function readLine(row) {
 function setPeaks(row, peaks) {
     const list = field(row, 'peak-list');
     list.replaceChildren();
-    peaks.slice(0, 10).forEach((amount, index) => addReceiptPeak(row, index + 1, amount));
+    peaks.forEach((amount, index) => addReceiptPeak(row, index + 1, amount));
 }
 
 export function addReceiptPeak(row, number, value = '') {
@@ -80,8 +80,6 @@ export function updateReceiptQuantities(row, reason) {
     }
 
     field(row, 'quantity').readOnly = !usesTotal;
-    const peaks = peakFields(row);
-    find(row, '[data-add-peak]').disabled = peaks.length >= 10;
     field(row, 'quantity-help').textContent = usesTotal
         ? 'Indica el total y ajusta la propuesta de palés y picos a la carga real.'
         : 'Indica los palés y picos. El total se calcula.';

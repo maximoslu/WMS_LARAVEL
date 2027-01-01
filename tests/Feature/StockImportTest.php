@@ -122,6 +122,35 @@ class StockImportTest extends TestCase
         $this->assertStringContainsString('contradice su composición física', implode(' ', $preview['row_errors']));
     }
 
+    public function test_xlsx_with_twenty_five_peaks_imports_one_batch_and_exports_its_total(): void
+    {
+        [$client] = $this->seedBaseData();
+        Storage::fake('local');
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
+        $peaks = range(1, 25);
+        $file = $this->makeWorkbookUpload(['GENERAL' => [
+            ['SKU', 'Descripcion', 'Lote', 'Cantidad', 'Uds/Pallet', 'Pallets',
+                ...array_map(fn (int $number): string => 'Pico '.$number, $peaks)],
+            ['FR-PICOS', 'Stock dinámico', 'LOTE-PICOS', 425, 100, 1, ...$peaks],
+        ]]);
+
+        $this->actingAs($user)->post(route('stock.import.preview'), [
+            'client_id' => $client->id,
+            'file' => $file,
+        ])->assertOk();
+        $this->post(route('stock.import.confirm'), [
+            'stock_import_id' => StockImport::query()->sole()->id,
+        ])->assertRedirect();
+
+        $batch = StockPallet::query()->where('lot', 'LOTE-PICOS')->sole();
+        $this->assertSame(425, $batch->quantity_units);
+        $this->assertSame($peaks, array_values($batch->peakPositions()));
+        $this->assertSame(1, $batch->full_pallets);
+        $export = $this->get(route('stock.index', ['search' => 'FR-PICOS', 'export' => 'csv']));
+        $export->assertOk();
+        $this->assertStringContainsString('425;1;25', $export->streamedContent());
+    }
+
     public function test_preview_normalizes_excel_headers_for_units_and_peaks(): void
     {
         [$friesland] = $this->seedBaseData();

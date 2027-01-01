@@ -16,6 +16,7 @@ use App\Models\Warehouse;
 use App\Services\GoodsDispatches\StockDispatchAllocationService;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockBatchRelocationService;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\StockPhysicalComposition;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -98,6 +99,29 @@ class LogisticUnitsTest extends TestCase
         $this->assertSame('2.00', $batch->fresh()->warehouse_pallets);
         $this->assertSame(0, InventoryMovement::query()->sole()->units_delta);
         $this->assertCount(7, LogisticUnit::query()->pluck('code')->unique());
+    }
+
+    public function test_a_full_position_can_be_split_after_ten_peaks_and_regrouped_without_changing_physical_stock(): void
+    {
+        $positions = array_fill(1, 10, 5);
+        $batch = $this->stock([
+            'quantity_units' => 150,
+            'warehouse_pallets' => 3,
+            ...PeakBreakdown::attributes($positions),
+        ]);
+        $operator = $this->actor(Role::ALMACEN);
+        $service = app(LogisticUnits::class);
+        $full = $service->issue($batch, 0, [], (string) Str::uuid(), $operator);
+        $split = $service->splitPiece($batch, $full->code, 40, [], (string) Str::uuid(), $operator);
+        $group = $service->regroup($batch, $split->pluck('code')->all(), false, (string) Str::uuid(), $operator)->sole();
+
+        $this->assertSame(100, $group->quantity());
+        $this->assertSame([11, 12], array_column($group->contents['pieces'], 'slot'));
+        $this->assertSame($positions + [11 => 40, 12 => 60], $batch->fresh()->peakPositions());
+        $this->assertSame(150, $batch->fresh()->quantity_units);
+        $this->assertSame('3.00', $batch->fresh()->warehouse_pallets);
+        $this->assertSame(LogisticUnit::RETIRED, $full->fresh()->status);
+        $this->assertSame(0, InventoryMovement::query()->sole()->units_delta);
     }
 
     public function test_partial_shipment_requires_matching_label_and_preserves_other_stock_and_serials(): void

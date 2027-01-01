@@ -553,8 +553,7 @@ class StockOverviewBuilder
         $defaultLocation = $item?->defaultLocation;
         $fullLocationLabel = $pallet->fullLocationLabel() ?? 'Sin ubicacion';
         $warehouse = $pallet->location?->warehouse ?? $pallet->unlocatedWarehouse;
-        $peakUnits = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->sum(fn (int $number): int => (int) $pallet->{'peak_'.$number});
+        $peakUnits = array_sum(array_filter($pallet->peakPositions(), fn (int $units): bool => $units > 0));
 
         return [
             'id' => $pallet->id,
@@ -605,20 +604,13 @@ class StockOverviewBuilder
             'serial_numbers' => $pallet->serialNumbers(),
             'total_pallets' => (int) $pallet->full_pallets + (int) $pallet->peaks_count,
             'warehouse_pallets' => (float) ($pallet->warehouse_pallets ?? ((int) $pallet->full_pallets + (int) $pallet->peaks_count)),
-            'peak_1' => (int) $pallet->peak_1,
-            'peak_2' => (int) $pallet->peak_2,
-            'peak_3' => (int) $pallet->peak_3,
-            'peak_4' => (int) $pallet->peak_4,
-            'peak_5' => (int) $pallet->peak_5,
-            'peak_6' => (int) $pallet->peak_6,
-            'peak_7' => (int) $pallet->peak_7,
-            'peak_8' => (int) $pallet->peak_8,
-            'peak_9' => (int) $pallet->peak_9,
-            'peak_10' => (int) $pallet->peak_10,
-            'peak_details' => collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $number): array => [
+            'evidenced_pallets' => $pallet->evidencedPallets(),
+            'pallet_code' => $pallet->pallet_code,
+            'logistic_codes' => $pallet->relationLoaded('logisticUnits') ? $pallet->logisticUnits->pluck('code')->all() : [],
+            'peak_details' => collect($pallet->peakPositions())
+                ->map(fn (int $units, int $number): array => [
                     'label' => 'Pico '.$number,
-                    'units' => (int) $pallet->{'peak_'.$number},
+                    'units' => $units,
                     'location' => $fullLocationLabel,
                 ])
                 ->where('units', '>', 0)
@@ -677,16 +669,6 @@ class StockOverviewBuilder
             'peak_units' => 0,
             'total_pallets' => 0,
             'warehouse_pallets' => 0.0,
-            'peak_1' => 0,
-            'peak_2' => 0,
-            'peak_3' => 0,
-            'peak_4' => 0,
-            'peak_5' => 0,
-            'peak_6' => 0,
-            'peak_7' => 0,
-            'peak_8' => 0,
-            'peak_9' => 0,
-            'peak_10' => 0,
             'peak_details' => [],
             'notes' => [],
             'batches' => [],
@@ -826,7 +808,9 @@ class StockOverviewBuilder
             return $this->paginateClientRows($filters, includeWithoutStock: false, page: $page);
         }
 
-        $stock = $this->stockQuery($filters);
+        $stock = $this->stockQuery($filters)->with([
+            'logisticUnits' => fn ($units) => $units->inStock()->select(['id', 'stock_pallet_id', 'code'])->orderBy('id'),
+        ]);
         if ($filters['sort'] !== '') {
             $stock->reorder('lot', $filters['sort'] === 'lot-desc' ? 'desc' : 'asc')->orderBy('id');
         }
@@ -899,6 +883,9 @@ class StockOverviewBuilder
             ->all();
         $batches = StockPallet::query()
             ->with(['client', 'item.client', 'item.defaultLocation.warehouse', 'location.warehouse', 'unlocatedWarehouse'])
+            ->when(! $filters['is_client'], fn (Builder $query) => $query->with([
+                'logisticUnits' => fn ($units) => $units->inStock()->select(['id', 'stock_pallet_id', 'code'])->orderBy('id'),
+            ]))
             ->whereIn('id', $stockIds)
             ->get();
         $stockRows = $this->buildStockRows($batches)->keyBy('id');

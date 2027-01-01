@@ -30,9 +30,6 @@
                 @if ($canFilterClients)
                     <a href="{{ route('stock.relocations.create', array_filter(['client_id' => $exportClientId, 'item_id' => $filters['item_id'], 'location_state' => $filters['location_state'] === 'unlocated' ? 'unlocated' : null, 'origin_warehouse_id' => $filters['warehouse_id']])) }}" class="button-primary compact-button btn-compact wms-action-primary">Reubicar</a>
                 @endif
-                @if ($canPlanCapacity)
-                    <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
-                @endif
                 @if ($canAdjustStock)
                     <a href="{{ route('stock.adjustments.create', $exportClientId ? ['client_id' => $exportClientId] : []) }}" class="button-primary compact-button btn-compact wms-action-primary">Regularizar</a>
                 @endif
@@ -426,7 +423,6 @@
                     <tbody>
                         @foreach ($rows as $row)
                             @php($detailId = 'stock-detail-'.$loop->index.'-'.($row['id'] ?? 'item-'.$row['item_id']))
-                            @php($peakValues = collect(range(1, 10))->map(fn (int $peakNumber) => ['label' => 'Pico '.$peakNumber, 'value' => (int) ($row['peak_'.$peakNumber] ?? 0)]))
                             <tr class="stock-row stock-row--{{ $row['row_visual_state'] }}">
                                 <td class="stock-column-sticky">
                                     <div class="stock-cell-main">
@@ -485,9 +481,11 @@
                                             <span class="status-badge batch-status-badge{{ $row['batch_status'] ? ' batch-status-badge--'.$row['batch_status'] : '' }}">
                                                 {{ $row['batch_status_label'] }}
                                             </span>
-                                            <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
-                                                {{ $row['stock_category_label'] }}
-                                            </span>
+                                            @if (! in_array(mb_strtoupper($row['stock_category_label']), array_map('mb_strtoupper', [$row['item_status_label'], $row['batch_status_label']]), true))
+                                                <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
+        {{ $row['stock_category_label'] }}
+                                                </span>
+                                            @endif
                                         </div>
                                     @endif
                                 </td>
@@ -522,8 +520,11 @@
                                                         <div><dt>Palés completos</dt><dd>{{ number_format($row['full_pallets'], 0, ',', '.') }}</dd></div>
                                                         <div><dt>Picos</dt><dd>{{ number_format($row['peaks_count'], 0, ',', '.') }}</dd></div>
                                                     @else
-                                                        <div><dt>Pallets almacen</dt><dd>{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</dd></div>
-                                                        <div><dt>Picos total</dt><dd>{{ number_format($row['peaks_count'], 0, ',', '.') }}</dd></div>
+                                                        <div><dt>Pallets almacen (registro)</dt><dd>{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</dd></div>
+                                                        <div><dt>Palés completos</dt><dd>{{ number_format($row['full_pallets'], 0, ',', '.') }}</dd></div>
+                                                        @if (($row['evidenced_pallets'] ?? null) !== null)
+                                                            <div><dt>Palés físicos acreditados</dt><dd>{{ $row['evidenced_pallets'] }}</dd></div>
+                                                        @endif
                                                     @endif
                                                     @if ($canSeeStorageOccupancy)
                                                         <div><dt>Ubicacion</dt><dd>{{ $row['full_location_label'] }}</dd></div>
@@ -547,9 +548,11 @@
                                                         <span class="status-badge batch-status-badge{{ $row['batch_status'] ? ' batch-status-badge--'.$row['batch_status'] : '' }}">
                                                             {{ $row['batch_status_label'] }}
                                                         </span>
-                                                        <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
-                                                            {{ $row['stock_category_label'] }}
-                                                        </span>
+                                                        @if (! in_array(mb_strtoupper($row['stock_category_label']), array_map('mb_strtoupper', [$row['item_status_label'], $row['batch_status_label']]), true))
+                                                            <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
+        {{ $row['stock_category_label'] }}
+                                                            </span>
+                                                        @endif
                                                     </div>
                                                 @endif
                                                 @if ($row['blocked_reason'])
@@ -558,6 +561,7 @@
                                                 @foreach ($row['notes'] as $note)
                                                     <p class="stock-detail-note">Nota: {{ $note }}</p>
                                                 @endforeach
+                                                @include('stock._logistic-codes')
                                                 @if ($canFilterClients && $row['row_type'] === 'stock' && $row['item_id'])
                                                     <div class="action-buttons">
                                                         <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
@@ -567,9 +571,6 @@
                                                         @else
                                                             <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
                                                         @endif
-                                                        @if ($canPlanCapacity)
-                                                            <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
-                                                        @endif
                                                         @if ($canAdjustStock)
                                                             <a href="{{ route('stock.adjustments.stock-pallet', $row['id']) }}" class="button-secondary compact-button btn-compact">Regularizar</a>
                                                         @endif
@@ -578,28 +579,9 @@
                                             </article>
                                         </div>
 
-                                        @if ($isClient && $row['peaks_count'] > 0)
-                                            <article class="stock-detail-card stock-detail-card--peaks">
-                                                <strong>Detalle de picos</strong>
-                                                <div class="stock-client-peak-list">
-                                                    @foreach ($row['peak_details'] as $peak)
-                                                        <span>{{ $peak['label'] }}: <strong>{{ number_format($peak['units'], 0, ',', '.') }} uds</strong>@if ($canSeeStorageOccupancy && $peak['location']) &middot; {{ $peak['location'] }}@endif</span>
-                                                    @endforeach
-                                                </div>
-                                            </article>
-                                        @elseif (! $isClient)
-                                            <article class="stock-detail-card stock-detail-card--peaks">
-                                                <strong>Distribucion de picos</strong>
-                                                <div class="stock-peak-grid">
-                                                    @foreach ($peakValues as $peak)
-                                                        <div class="stock-peak-card{{ $peak['value'] > 0 ? ' is-active' : '' }}">
-                                                            <span>{{ $peak['label'] }}</span>
-                                                            <strong>{{ number_format($peak['value'], 0, ',', '.') }}</strong>
-                                                        </div>
-                                                    @endforeach
-                                                </div>
-                                            </article>
-                                        @endif
+                                        <article class="stock-detail-card stock-detail-card--peaks">
+                                            @include('stock._peak-detail')
+                                        </article>
                                     </div>
                                 </td>
                             </tr>
@@ -617,7 +599,6 @@
 
         <section class="stock-mobile-list" aria-label="Vista movil de stock">
             @foreach ($rows as $row)
-                @php($peakValues = collect(range(1, 10))->map(fn (int $peakNumber) => ['label' => 'Pico '.$peakNumber, 'value' => (int) ($row['peak_'.$peakNumber] ?? 0)]))
                 <details class="surface-card stock-mobile-card compact-card stock-mobile-card--{{ $row['row_visual_state'] }}">
                     <summary class="stock-mobile-summary">
                         <div class="stock-cell-main">
@@ -651,9 +632,11 @@
                             <span class="status-badge batch-status-badge{{ $row['batch_status'] ? ' batch-status-badge--'.$row['batch_status'] : '' }}">
                                 {{ $row['batch_status_label'] }}
                             </span>
-                            <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
-                                {{ $row['stock_category_label'] }}
-                            </span>
+                            @if (! in_array(mb_strtoupper($row['stock_category_label']), array_map('mb_strtoupper', [$row['item_status_label'], $row['batch_status_label']]), true))
+                                <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
+        {{ $row['stock_category_label'] }}
+                                </span>
+                            @endif
                         </div>
                     @endif
 
@@ -689,32 +672,20 @@
                                 <strong>{{ $row['units_per_pallet_label'] }}</strong>
                             </div>
                             <div>
-                                <span>Pallets almacen</span>
+                                <span>Pallets almacen (registro)</span>
                                 <strong>{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</strong>
                             </div>
                             <div>
-                                <span>Picos total</span>
-                                <strong>{{ number_format($row['peaks_count'], 0, ',', '.') }}</strong>
+                                <span>Palés completos</span>
+                                <strong>{{ number_format($row['full_pallets'], 0, ',', '.') }}</strong>
                             </div>
+                            @if (($row['evidenced_pallets'] ?? null) !== null)
+                                <div><span>Palés físicos acreditados</span><strong>{{ $row['evidenced_pallets'] }}</strong></div>
+                            @endif
                         @endif
                     </div>
 
-                    @if ($isClient && $row['peaks_count'] > 0)
-                        <div class="stock-client-peak-list">
-                            @foreach ($row['peak_details'] as $peak)
-                                <span>{{ $peak['label'] }}: <strong>{{ number_format($peak['units'], 0, ',', '.') }} uds</strong></span>
-                            @endforeach
-                        </div>
-                    @elseif (! $isClient)
-                        <div class="stock-peak-grid">
-                            @foreach ($peakValues as $peak)
-                                <div class="stock-peak-card{{ $peak['value'] > 0 ? ' is-active' : '' }}">
-                                    <span>{{ $peak['label'] }}</span>
-                                    <strong>{{ number_format($peak['value'], 0, ',', '.') }}</strong>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
+                    @include('stock._peak-detail')
 
                     @foreach ($row['notes'] as $note)
                         <p class="stock-detail-note">Nota: {{ $note }}</p>
@@ -724,6 +695,8 @@
                         <p class="users-table-email">Bloqueo: {{ $row['blocked_reason'] }}</p>
                     @endif
 
+                    @include('stock._logistic-codes')
+
                     @if ($canFilterClients && $row['row_type'] === 'stock' && $row['item_id'])
                         <div class="item-form-actions action-buttons">
                             <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
@@ -732,9 +705,6 @@
                                 <a href="{{ route('stock.relocations.create', ['client_id' => $row['client_id'], 'item_id' => $row['item_id'], 'stock_pallet_id' => $row['id'], 'origin_warehouse_id' => $row['warehouse_id'], 'location_state' => 'unlocated']) }}" class="button-secondary compact-button btn-compact">Reubicar</a>
                             @else
                                 <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
-                            @endif
-                            @if ($canPlanCapacity)
-                                <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
                             @endif
                             @if ($canAdjustStock)
                                 <a href="{{ route('stock.adjustments.stock-pallet', $row['id']) }}" class="button-secondary compact-button btn-compact">Regularizar</a>

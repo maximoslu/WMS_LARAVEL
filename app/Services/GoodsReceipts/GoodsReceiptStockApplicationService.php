@@ -20,6 +20,7 @@ use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\ShelfLife;
 use App\Support\Stock\StockBatchCalculator;
 use App\Support\Stock\StockBatchIdentity;
@@ -231,20 +232,20 @@ class GoodsReceiptStockApplicationService
         $stockPallet->forceFill([
             'quantity_units' => $remainingUnits,
             'warehouse_pallets' => $remainingWarehousePallets,
-            ...$this->peakAttributes($remainingPeaks),
+            ...PeakBreakdown::attributes($remainingPeaks),
         ])->save();
 
         $this->recordReversal($receipt, $line, $stockPallet, $before, $user, $correlationId, $movement->id);
     }
 
-    /** @return list<int> */
+    /** @return array<int, int> */
     private function subtractPeakDelta(StockPallet $stockPallet, InventoryMovement $movement): array
     {
         $deltas = is_array($movement->peaks_delta) ? array_values($movement->peaks_delta) : [];
 
-        return collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->map(function (int $number) use ($stockPallet, $deltas): int {
-                $current = (int) ($stockPallet->{'peak_'.$number} ?? 0);
+        return collect(range(1, max(count($deltas), count($stockPallet->peakSnapshot()))))
+            ->mapWithKeys(function (int $number) use ($stockPallet, $deltas): array {
+                $current = $stockPallet->peakQuantity($number);
                 $delta = max(0, (int) ($deltas[$number - 1] ?? 0));
 
                 if ($current < $delta) {
@@ -253,10 +254,9 @@ class GoodsReceiptStockApplicationService
                     ]);
                 }
 
-                return $current - $delta;
+                return [$number => $current - $delta];
             })
             ->filter(fn (int $value): bool => $value > 0)
-            ->values()
             ->all();
     }
 
@@ -378,7 +378,7 @@ class GoodsReceiptStockApplicationService
         $knownBefore = $existingWarehousePallets === 0.0 && (int) $stockPallet->quantity_units === 0
             ? 0 : $this->operationalCapacity->stockLoad($stockPallet)->pallets;
 
-        $stockPeaks = $this->mergedStockPeaks($stockPallet, $peakUnits, $line);
+        $stockPeaks = PeakBreakdown::append($stockPallet->peakPositions(), $peakUnits);
 
         $stockPallet->fill([
             'client_id' => $receipt->client_id,
@@ -399,7 +399,7 @@ class GoodsReceiptStockApplicationService
             'warehouse_pallets' => $nextWarehousePallets,
             'notes' => $line->notes,
             'quantity_units' => $nextQuantityUnits,
-            ...$this->peakAttributes($stockPeaks),
+            ...PeakBreakdown::attributes($stockPeaks),
         ]);
         if ($knownBefore !== null && $declaredPallets !== null && (float) ($knownBefore + $declaredPallets) === $nextWarehousePallets) {
             $stockPallet->setPalletCountEvidence(true);
@@ -439,7 +439,7 @@ class GoodsReceiptStockApplicationService
             'units_per_pallet' => $unitsPerPallet,
             'pallet_count' => $fullPallets,
             'pico_units' => $picoUnits > 0 ? $picoUnits : null,
-            ...$this->peakAttributes($peakUnits, null),
+            ...PeakBreakdown::fromList($peakUnits, null),
         ])->save();
     }
 
@@ -530,7 +530,7 @@ class GoodsReceiptStockApplicationService
 
         if ($capacity === null && $mode !== MerchandiseManagementMode::Pallets) {
             $hasDeclaredPallets = (int) $line->pallet_count > 0 || ! empty($line->pico_units)
-                || collect(range(1, StockPallet::MAX_PEAK_COLUMNS))->contains(fn (int $number): bool => (int) $line->{'peak_'.$number} > 0);
+                || $line->peakUnits() !== [];
             if ($hasDeclaredPallets) {
                 throw ValidationException::withMessages(['goods_receipt' => "Indica la capacidad de los palés o picos declarados en la línea {$line->id}."]);
             }
@@ -571,28 +571,26 @@ class GoodsReceiptStockApplicationService
 
         /** @var StockPallet $keeper */
         $keeper = $batches->first();
+        $duplicates = $batches->slice(1);
+        if ($duplicates->contains(fn (StockPallet $batch): bool => $batch->hasReferencesPreventingPeakRemap())) {
+            // Apply this receipt to the existing keeper without remapping a historical position.
+            return $keeper;
+        }
+
         if ($batches->every(fn (StockPallet $batch) => $batch->evidencedPallets(allowPeaks: true) !== null)) {
             $keeper->setPalletCountEvidence(true);
         }
-        $duplicateIds = $batches->slice(1)->pluck('id')->all();
-        $peaks = $batches
-            ->flatMap(fn (StockPallet $batch): Collection => collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $number): int => (int) ($batch->{'peak_'.$number} ?? 0))
-                ->filter(fn (int $value): bool => $value > 0))
-            ->values()
-            ->all();
-
-        if (count($peaks) > StockPallet::MAX_PEAK_COLUMNS) {
-            throw ValidationException::withMessages([
-                'goods_receipt' => 'No se pueden consolidar las partidas compatibles porque superan el maximo de 10 picos.',
-            ]);
+        $duplicateIds = $duplicates->pluck('id')->all();
+        $peaks = $keeper->peakPositions();
+        foreach ($duplicates as $batch) {
+            $peaks = PeakBreakdown::append($peaks, array_values($batch->peakPositions()));
         }
 
         $keeper->forceFill([
             'pallet_code' => null,
             'quantity_units' => (int) $batches->sum(fn (StockPallet $batch): int => (int) $batch->quantity_units),
             'warehouse_pallets' => (float) $batches->sum(fn (StockPallet $batch): float => (float) ($batch->warehouse_pallets ?? 0)),
-            ...$this->peakAttributes($peaks),
+            ...PeakBreakdown::attributes($peaks),
         ])->save();
 
         if ($duplicateIds !== []) {
@@ -646,38 +644,5 @@ class GoodsReceiptStockApplicationService
             StockBatchCalculator::calculateFullPallets($quantityUnits, $unitsPerPallet),
             $remainder > 0 ? [$remainder] : [],
         ];
-    }
-
-    /** @param list<int> $incomingPeaks
-     * @return list<int>
-     */
-    private function mergedStockPeaks(StockPallet $stockPallet, array $incomingPeaks, GoodsReceiptLine $line): array
-    {
-        $existingPeaks = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->map(fn (int $number): int => (int) ($stockPallet->{'peak_'.$number} ?? 0))
-            ->filter(fn (int $value): bool => $value > 0)
-            ->values()
-            ->all();
-        $peaks = array_values(array_merge($existingPeaks, $incomingPeaks));
-
-        if (count($peaks) > StockPallet::MAX_PEAK_COLUMNS) {
-            throw ValidationException::withMessages([
-                'goods_receipt' => "La linea {$line->id} supera el maximo de 10 picos para una misma partida de stock.",
-            ]);
-        }
-
-        return $peaks;
-    }
-
-    /** @param list<int> $peaks
-     * @return array<string, int|null>
-     */
-    private function peakAttributes(array $peaks, ?int $emptyValue = 0): array
-    {
-        return collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->mapWithKeys(fn (int $number): array => [
-                'peak_'.$number => $peaks[$number - 1] ?? $emptyValue,
-            ])
-            ->all();
     }
 }

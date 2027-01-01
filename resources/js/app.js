@@ -1937,7 +1937,6 @@ const setupGoodsReceiptLines = () => {
         });
 
         row.dataset.rowBound = 'true';
-        row.querySelector('[data-add-peak]')?.toggleAttribute('disabled', peakFields(row).length >= 10);
         filterLocationField(locationField, true);
         syncRowTotals(row);
         updateNewItemWarning(row);
@@ -1997,7 +1996,7 @@ const setupGoodsReceiptLines = () => {
             const list = row?.querySelector('[data-line-peak-list]');
             const currentPeaks = row ? peakFields(row) : [];
 
-            if (!row || !list || currentPeaks.length >= 10) {
+            if (!row || !list) {
                 return;
             }
 
@@ -2005,15 +2004,12 @@ const setupGoodsReceiptLines = () => {
                 field.closest('[data-line-peak-entry]')?.dataset.peakNumber ?? '',
                 10,
             )));
-            const peakNumber = Array.from({ length: 10 }, (_, index) => index + 1)
-                .find((number) => !usedPeakNumbers.has(number));
-            if (!peakNumber) {
-                return;
-            }
+            let peakNumber = 1;
+            while (usedPeakNumbers.has(peakNumber)) peakNumber++;
             const field = addReceiptPeak(row, peakNumber);
             if (!workflow) field.addEventListener('input', () => recalculateTotalFromBreakdown(row));
             field.focus();
-            addPeakTrigger.disabled = peakFields(row).length >= 10;
+
             return;
         }
 

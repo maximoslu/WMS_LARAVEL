@@ -229,6 +229,7 @@ class GoodsReceiptDraftWorkflowTest extends TestCase
         $this->assertSame($total, $batch->quantity_units);
         $this->assertSame($full, $batch->full_pallets);
         $this->assertSame(count($peaks), $batch->peaks_count);
+        $this->assertSame($peaks, array_values($batch->peakPositions()));
         $this->assertNull($batch->evidencedPallets());
         $this->assertSame($supports, $batch->evidencedPallets(allowPeaks: true));
 
@@ -260,6 +261,7 @@ class GoodsReceiptDraftWorkflowTest extends TestCase
             '12 completos, 2 picos independientes y 13.000 unidades' => [13000, 12, [500, 500], 14, false],
             'dos picos compartiendo un soporte' => [13000, 12, [500, 500], 13, true],
             'cuatro picos que suman dos palés completos' => [12000, 10, [500, 500, 500, 500], 12, true],
+            'once picos en posiciones históricas y ampliadas' => [15500, 10, array_fill(0, 11, 500), 16, true],
         ];
     }
 

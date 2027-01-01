@@ -2665,6 +2665,54 @@ class GoodsDispatchManagementTest extends TestCase
         $this->assertSame(2.0, (float) $freshStock->warehouse_pallets);
     }
 
+    public function test_partial_dispatch_preserves_other_peaks_after_the_tenth_position(): void
+    {
+        Bus::fake();
+        $this->seedBaseData();
+
+        $client = Client::query()->where('code', 'EDELVIVES')->firstOrFail();
+        $almacen = $this->makeUserWithRole(Role::ALMACEN);
+        $item = Item::factory()->create(['client_id' => $client->id, 'units_per_pallet' => 600]);
+        $stock = StockPallet::factory()->create([
+            'client_id' => $client->id,
+            'item_id' => $item->id,
+            'units_per_pallet' => 600,
+            'quantity_units' => 710,
+            'warehouse_pallets' => 4,
+            'peak_1' => 10,
+            'additional_peaks' => [11 => 50, 25 => 50],
+        ]);
+        $dispatch = GoodsDispatch::factory()->create([
+            'client_id' => $client->id,
+            'status' => GoodsDispatch::STATUS_PREPARING,
+        ]);
+        GoodsDispatchLine::factory()->create([
+            'goods_dispatch_id' => $dispatch->id,
+            'item_id' => $item->id,
+            'stock_pallet_id' => $stock->id,
+            'line_type' => 'peak',
+            'stock_peak_index' => 11,
+            'units_per_pallet' => 600,
+            'units_per_peak' => 50,
+            'requested_peaks' => 1,
+            'loaded_pallets' => 0,
+            'loaded_peaks' => 0,
+            'loaded_partial_units' => 20,
+            'confirmed_at' => now(),
+            'confirmed_by' => $almacen->id,
+        ]);
+
+        $this->actingAs($almacen)
+            ->patch(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertRedirect(route('dispatches.show', $dispatch));
+
+        $freshStock = $stock->fresh();
+        $this->assertSame(690, $freshStock->quantity_units);
+        $this->assertSame([1 => 10, 11 => 30, 25 => 50], $freshStock->peakPositions());
+        $this->assertSame(1, $freshStock->full_pallets);
+        $this->assertSame(4.0, (float) $freshStock->warehouse_pallets);
+    }
+
     public function test_enviar_salida_descuenta_pallets_y_pico_parcial_de_la_partida_elegida(): void
     {
         Bus::fake();

@@ -536,8 +536,7 @@
                                                 <option value="">{{ $dispatchLine->lineType() === \App\Support\WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona partida' }}</option>
                                                 @foreach ($lineStockOptions as $stockOption)
                                                     @php
-                                                        $stockPeaks = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
-                                                            ->map(fn ($peakIndex) => (int) ($stockOption->{'peak_'.$peakIndex} ?? 0))
+                                                        $stockPeaks = collect($stockOption->peakPositions())
                                                             ->filter(fn ($peakUnits) => $peakUnits > 0)
                                                             ->values();
                                                     @endphp
@@ -587,8 +586,7 @@
                                                 <div data-peak-group data-stock-id="{{ $stockOption->id }}" @if ((int) $selectedStockPalletId !== (int) $stockOption->id) hidden @endif>
                                                     <span>Picos existentes</span>
                                                     <div class="warehouse-prep-peak-chip-list">
-                                                        @foreach (range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS) as $peakIndex)
-                                                            @php $peakUnits = (int) ($stockOption->{'peak_'.$peakIndex} ?? 0); @endphp
+                                                        @foreach ($stockOption->peakPositions() as $peakIndex => $peakUnits)
                                                             @if ($peakUnits > 0)
                                                                 <label class="warehouse-prep-peak-chip">
                                                                     <input type="checkbox" name="lines[{{ $lineKey }}][allocations][{{ $allocationIndex }}][selected_peak_indices][]" value="{{ $peakIndex }}" data-peak-units="{{ $peakUnits }}" @checked(in_array($peakIndex, $selectedPeakIndices, true)) @disabled(! $canEditLoading)>
@@ -618,8 +616,7 @@
                                                 <option value="">{{ $dispatchLine->lineType() === \App\Support\WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona partida' }}</option>
                                                 @foreach ($lineStockOptions as $stockOption)
                                                     @php
-                                                        $stockPeaks = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
-                                                            ->map(fn ($peakIndex) => (int) ($stockOption->{'peak_'.$peakIndex} ?? 0))
+                                                        $stockPeaks = collect($stockOption->peakPositions())
                                                             ->filter(fn ($peakUnits) => $peakUnits > 0)
                                                             ->values();
                                                     @endphp
@@ -651,8 +648,7 @@
                                                 <div data-peak-group data-stock-id="{{ $stockOption->id }}" hidden>
                                                     <span>Picos existentes</span>
                                                     <div class="warehouse-prep-peak-chip-list">
-                                                        @foreach (range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS) as $peakIndex)
-                                                            @php $peakUnits = (int) ($stockOption->{'peak_'.$peakIndex} ?? 0); @endphp
+                                                        @foreach ($stockOption->peakPositions() as $peakIndex => $peakUnits)
                                                             @if ($peakUnits > 0)
                                                                 <label class="warehouse-prep-peak-chip">
                                                                     <input type="checkbox" name="lines[{{ $lineKey }}][allocations][{{ $templateIndex }}][selected_peak_indices][]" value="{{ $peakIndex }}" data-peak-units="{{ $peakUnits }}">

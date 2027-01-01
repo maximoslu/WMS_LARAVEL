@@ -19,6 +19,7 @@ use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Support\Locations\LocationCode;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\StockBatchCalculator;
 use App\Support\Stock\StockBatchIdentity;
 use DateTimeInterface;
@@ -430,9 +431,7 @@ class StockExcelImportService
                         'active' => true,
                     ];
 
-                    foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-                        $attributes['peak_'.$peakNumber] = $row['peak_'.$peakNumber];
-                    }
+                    $attributes += PeakBreakdown::attributes((new StockPallet($row))->peakPositions());
 
                     $identity = $this->importRowIdentity($lockedImport, $item, $row, $edelvivesLocations);
                     $existing = $this->batchIdentities->getAfterLock($identity);
@@ -699,16 +698,8 @@ class StockExcelImportService
      */
     private function mergeImportedStock(StockPallet $existing, array $incoming): array
     {
-        $peaks = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->map(fn (int $number): int => (int) ($existing->{'peak_'.$number} ?? 0))
-            ->merge(collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->map(fn (int $number): int => (int) ($incoming['peak_'.$number] ?? 0)))
-            ->filter(fn (int $value): bool => $value > 0)
-            ->values();
-
-        if ($peaks->count() > StockPallet::MAX_PEAK_COLUMNS) {
-            throw new InvalidArgumentException('No se pueden combinar filas importadas de una misma partida porque superan el maximo de 10 picos.');
-        }
+        $incomingPeaks = array_filter((new StockPallet($incoming))->peakPositions(), fn (int $units): bool => $units > 0);
+        $peaks = PeakBreakdown::append($existing->peakPositions(), $incomingPeaks);
 
         $merged = [
             'quantity_units' => (int) $existing->quantity_units + (int) $incoming['quantity_units'],
@@ -719,11 +710,7 @@ class StockExcelImportService
             $merged['full_pallets'] = (int) $existing->full_pallets + (int) ($incoming['full_pallets'] ?? 0);
         }
 
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $merged['peak_'.$peakNumber] = $peaks[$peakNumber - 1] ?? 0;
-        }
-
-        return $merged;
+        return $merged + PeakBreakdown::attributes($peaks);
     }
 
     private function retireCurrentStockSnapshot(StockImport $stockImport, User $user, string $correlationId): void
@@ -759,11 +746,7 @@ class StockExcelImportService
 
             $before = $this->movements->snapshot($stockPallet);
 
-            foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-                $retiredValues['peak_'.$peakNumber] = 0;
-            }
-
-            $stockPallet->forceFill($retiredValues)->save();
+            $stockPallet->forceFill($retiredValues + PeakBreakdown::attributes([]))->save();
             $after = $this->movements->snapshot($stockPallet->fresh(['client', 'item', 'location.warehouse']));
             $this->movements->record(
                 before: $before,
@@ -1447,11 +1430,7 @@ class StockExcelImportService
         $fullPalletsFromFile = $this->integerValue($values[$headerMap['full_pallets'] ?? -1] ?? null);
         $fullPalletsDecimalFromFile = $this->decimalValue($values[$headerMap['full_pallets'] ?? -1] ?? null);
         $warehousePeaksFromFile = $this->decimalValue($values[$headerMap['peaks_count'] ?? -1] ?? null);
-        $peaks = [];
-
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $peaks[$peakNumber] = max(0, $this->integerValue($values[$headerMap['peak_'.$peakNumber] ?? -1] ?? null) ?? 0);
-        }
+        $peaks = $this->readPeakColumns($values, $headerMap, $this->integerValue(...));
 
         $peakUnits = array_sum($peaks);
         $hasPositiveStock = ($quantityFromFile ?? 0) > 0 || ($fullPalletsFromFile ?? 0) > 0 || $peakUnits > 0;
@@ -1499,7 +1478,7 @@ class StockExcelImportService
                     'warehouse_pallets' => max(0.0, ($fullPalletsDecimalFromFile ?? 0.0) + ($warehousePeaksFromFile ?? 0.0)),
                     'received_at' => $this->dateValue($values[$headerMap['received_at'] ?? -1] ?? null),
                     'status' => $status, 'stock_category' => $stockCategory, 'blocked_reason' => $blockedReason, 'source_sheet' => $sheetName,
-                    ...collect($peaks)->mapWithKeys(fn (int $units, int $slot) => ['peak_'.$slot => $units])->all(),
+                    ...PeakBreakdown::attributes($peaks),
                 ],
                 'catalog_item' => $catalogItem,
                 'skip' => false, 'message' => null, 'warning' => null, 'warning_group' => null,
@@ -1531,9 +1510,7 @@ class StockExcelImportService
                     'source_sheet' => $sheetName,
                 ];
 
-                foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-                    $rowData['peak_'.$peakNumber] = 0;
-                }
+                $rowData += PeakBreakdown::attributes([]);
 
                 return [
                     'row' => $rowData,
@@ -1552,7 +1529,7 @@ class StockExcelImportService
             }
 
             if ($isBobinasSheet && $peakUnits > 0) {
-                // Stock declarado solo en columnas PICO 1..10, sin PALLETS ni PICOS operativos
+                // Stock declarado solo en columnas PICO n, sin PALLETS ni PICOS operativos
                 // y sin unidades por pallet: no se puede cuantificar como partida logistica.
                 // Se avisa para revision manual, pero no debe bloquear ni romper la insercion.
                 return [
@@ -1635,9 +1612,7 @@ class StockExcelImportService
         if ($peakUnits === 0 && $quantityUnits > 0) {
             $autoBreakdown = StockBatchCalculator::calculateBreakdown($quantityUnits, $unitsPerPallet);
 
-            foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-                $peaks[$peakNumber] = $autoBreakdown['peak_'.$peakNumber] ?? 0;
-            }
+            $peaks = [1 => $autoBreakdown['peak_1']];
 
             $fullPallets = $autoBreakdown['full_pallets'];
         } else {
@@ -1647,7 +1622,7 @@ class StockExcelImportService
 
         $receivedAt = $this->dateValue($values[$headerMap['received_at'] ?? -1] ?? null);
         // Palets almacen = PALLETS (decimal del archivo) + PICOS (columna operativa, puede ser decimal).
-        // No se cuentan las columnas PICO 1..10 y no se redondea el valor decimal de PALLETS.
+        // No se cuentan las columnas PICO n y no se redondea el valor decimal de PALLETS.
         $warehousePallets = max(0.0, (float) ($fullPalletsDecimalFromFile ?? $fullPallets) + (float) ($warehousePeaksFromFile ?? 0));
         $rowData = [
             'sku' => $sku,
@@ -1667,9 +1642,7 @@ class StockExcelImportService
             'source_sheet' => $sheetName,
         ];
 
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $rowData['peak_'.$peakNumber] = $peaks[$peakNumber];
-        }
+        $rowData += PeakBreakdown::attributes($peaks);
 
         return [
             'row' => $rowData,
@@ -1873,9 +1846,7 @@ class StockExcelImportService
             'source_sheet' => $sheetName,
         ];
 
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $rowData['peak_'.$peakNumber] = $peaks[$peakNumber];
-        }
+        $rowData += PeakBreakdown::attributes($peaks);
 
         return [
             'row' => $rowData,
@@ -1903,11 +1874,7 @@ class StockExcelImportService
      */
     private function parseEdelvivesMetrics(array $values, array $headerMap): array
     {
-        $peaks = [];
-
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $peaks[$peakNumber] = max(0, $this->parseEdelvivesIntegerValue($values[$headerMap['peak_'.$peakNumber] ?? -1] ?? null) ?? 0);
-        }
+        $peaks = $this->readPeakColumns($values, $headerMap, $this->parseEdelvivesIntegerValue(...));
 
         return [
             'quantity_units' => $this->parseEdelvivesIntegerValue($values[$headerMap['quantity_units'] ?? -1] ?? null),
@@ -1928,6 +1895,10 @@ class StockExcelImportService
     {
         $values = $row->toArray();
 
+        $headers = $this->buildHeaderMap($row);
+        $totalColumn = $headers['reported_total_pallets'] ?? null;
+        $peakColumns = array_filter($headers, fn (string $field): bool => str_starts_with($field, 'peak_'), ARRAY_FILTER_USE_KEY);
+
         $matchesSeparatedDescriptionStructure = $this->normalizeHeaderCellValue($values[1] ?? null) === 'gramaje'
             && $this->matchesHeaderAlias('sku', $this->normalizeHeaderCellValue($values[2] ?? null))
             && $this->matchesHeaderAlias('quantity_units', $this->normalizeHeaderCellValue($values[4] ?? null))
@@ -1935,7 +1906,7 @@ class StockExcelImportService
             && $this->matchesHeaderAlias('full_pallets', $this->normalizeHeaderCellValue($values[6] ?? null))
             && $this->matchesHeaderAlias('peaks_count', $this->normalizeHeaderCellValue($values[7] ?? null))
             && preg_match('/^(pico|peak)\s*1$/', $this->normalizeHeaderCellValue($values[8] ?? null)) === 1
-            && $this->matchesHeaderAlias('reported_total_pallets', $this->normalizeHeaderCellValue($values[18] ?? null));
+            && $totalColumn !== null;
 
         if ($matchesSeparatedDescriptionStructure) {
             $map = [
@@ -1946,14 +1917,10 @@ class StockExcelImportService
                 'units_per_pallet' => 5,
                 'full_pallets' => 6,
                 'peaks_count' => 7,
-                'reported_total_pallets' => 18,
+                'reported_total_pallets' => $totalColumn,
             ];
 
-            foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-                $map['peak_'.$peakNumber] = 7 + $peakNumber;
-            }
-
-            return $map;
+            return $map + $peakColumns;
         }
 
         $matchesCombinedReferenceStructure = $this->normalizeHeaderCellValue($values[1] ?? null) === 'gramaje'
@@ -1962,7 +1929,7 @@ class StockExcelImportService
             && $this->matchesHeaderAlias('full_pallets', $this->normalizeHeaderCellValue($values[5] ?? null))
             && $this->matchesHeaderAlias('peaks_count', $this->normalizeHeaderCellValue($values[6] ?? null))
             && preg_match('/^(pico|peak)\s*1$/', $this->normalizeHeaderCellValue($values[7] ?? null)) === 1
-            && $this->matchesHeaderAlias('reported_total_pallets', $this->normalizeHeaderCellValue($values[17] ?? null));
+            && $totalColumn !== null;
 
         if (! $matchesCombinedReferenceStructure) {
             return null;
@@ -1976,14 +1943,10 @@ class StockExcelImportService
             'units_per_pallet' => 4,
             'full_pallets' => 5,
             'peaks_count' => 6,
-            'reported_total_pallets' => 17,
+            'reported_total_pallets' => $totalColumn,
         ];
 
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $map['peak_'.$peakNumber] = 6 + $peakNumber;
-        }
-
-        return $map;
+        return $map + $peakColumns;
     }
 
     /**
@@ -2013,9 +1976,9 @@ class StockExcelImportService
                 $this->matchesHeaderAlias('received_at', $canonical) => 'received_at',
                 $this->matchesHeaderAlias('blocked_reason', $canonical) => 'blocked_reason',
                 $this->matchesHeaderAlias('reported_total_pallets', $canonical) => 'reported_total_pallets',
-                preg_match('/^(pico|peak)\s*(\d{1,2})$/', $canonical, $matches) === 1
+                preg_match('/^(pico|peak)\s*(\d{1,5})$/', $canonical, $matches) === 1
                     && (int) $matches[2] >= 1
-                    && (int) $matches[2] <= StockPallet::MAX_PEAK_COLUMNS => 'peak_'.(int) $matches[2],
+                    && (int) $matches[2] <= 16384 => 'peak_'.(int) $matches[2],
                 default => null,
             };
 
@@ -2315,13 +2278,7 @@ class StockExcelImportService
      */
     private function sumPeakUnits(array $row): int
     {
-        $total = 0;
-
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $total += (int) ($row['peak_'.$peakNumber] ?? 0);
-        }
-
-        return $total;
+        return array_sum((new StockPallet($row))->peakPositions());
     }
 
     /**
@@ -2350,15 +2307,24 @@ class StockExcelImportService
      */
     private function hasPositivePeakValues(array $values, array $headerMap): bool
     {
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
-            $value = $this->integerValue($values[$headerMap['peak_'.$peakNumber] ?? -1] ?? null) ?? 0;
+        return $this->readPeakColumns($values, $headerMap, $this->integerValue(...)) !== [];
+    }
 
-            if ($value > 0) {
-                return true;
+    /** @return array<int, int> */
+    private function readPeakColumns(array $values, array $headerMap, callable $parse): array
+    {
+        $peaks = [];
+        foreach ($headerMap as $field => $column) {
+            if (str_starts_with($field, 'peak_')) {
+                $units = $parse($values[$column] ?? null);
+                if ($units > 0) {
+                    $peaks[(int) substr($field, 5)] = $units;
+                }
             }
         }
+        ksort($peaks, SORT_NUMERIC);
 
-        return false;
+        return $peaks;
     }
 
     /**

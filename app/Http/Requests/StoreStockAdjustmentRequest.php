@@ -65,7 +65,7 @@ class StoreStockAdjustmentRequest extends FormRequest
             'full_pallets' => ['required_without:quantity_units', 'nullable', 'integer', 'min:0', 'max:999999'],
             'units_per_pallet' => ['required_without:quantity_units', 'nullable', 'integer', 'min:1', 'max:999999999'],
             'peak_units' => ['nullable', 'integer', 'min:0', 'max:999999999'],
-            'peaks' => ['nullable', 'array', 'max:'.StockPallet::MAX_PEAK_COLUMNS],
+            'peaks' => ['nullable', 'array'],
             'peaks.*' => ['required', 'integer', 'min:1', 'max:999999999'],
             'note' => ['required', 'string', 'max:1000'],
             'confirmed' => ['accepted'],
@@ -151,8 +151,7 @@ class StoreStockAdjustmentRequest extends FormRequest
 
                         unset($availablePeaks[$index]);
                     }
-                } elseif (count($this->peaks()) + count($this->peakValuesFor($stockPallet)) > StockPallet::MAX_PEAK_COLUMNS) {
-                    $validator->errors()->add('peaks', 'La partida no puede tener más de '.StockPallet::MAX_PEAK_COLUMNS.' picos.');
+
                 }
             }
 
@@ -306,8 +305,7 @@ class StoreStockAdjustmentRequest extends FormRequest
     /** @return list<int> */
     private function peakValuesFor(StockPallet $stockPallet): array
     {
-        return collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->map(fn (int $index): int => (int) ($stockPallet->{'peak_'.$index} ?? 0))
+        return collect($stockPallet->peakPositions())
             ->filter(fn (int $peak): bool => $peak > 0)
             ->values()
             ->all();

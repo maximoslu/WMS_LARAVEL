@@ -404,13 +404,13 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     continue;
                 }
 
-                if ($stockPeakIndex === null || $stockPeakIndex < 1 || $stockPeakIndex > StockPallet::MAX_PEAK_COLUMNS) {
+                if ($stockPeakIndex === null || $stockPeakIndex < 1) {
                     $errors["lines.$rowKey.stock_peak_index"] = 'El pico seleccionado no es valido.';
 
                     continue;
                 }
 
-                $unitsPerPeak = max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0));
+                $unitsPerPeak = max(0, $stockPallet->peakQuantity($stockPeakIndex));
 
                 if ($unitsPerPeak <= 0) {
                     $errors["lines.$rowKey.stock_peak_index"] = 'El pico seleccionado ya no esta disponible.';
@@ -704,7 +704,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     return null;
                 }
 
-                if ($peakIndex < 1 || $peakIndex > StockPallet::MAX_PEAK_COLUMNS) {
+                if ($peakIndex < 1) {
                     $errors["lines.$rowKey.allocations.$allocationIndex.selected_peak_indices"] = 'El pico seleccionado no es valido.';
 
                     return null;
@@ -718,7 +718,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     return null;
                 }
 
-                $peakUnits = max(0, (int) ($stockPallet->{'peak_'.$peakIndex} ?? 0));
+                $peakUnits = max(0, $stockPallet->peakQuantity($peakIndex));
 
                 if ($peakUnits <= 0) {
                     $errors["lines.$rowKey.allocations.$allocationIndex.selected_peak_indices"] = 'El pico seleccionado ya no esta disponible.';
@@ -775,7 +775,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
         if ($resolved === [] && $line->isPeakLine() && $loadedQuantity > 0 && $line->stock_peak_index !== null) {
             $fallbackStock = $line->stockPallet;
             $peakUnits = $fallbackStock instanceof StockPallet
-                ? max(0, (int) ($fallbackStock->{'peak_'.$line->stock_peak_index} ?? 0))
+                ? max(0, $fallbackStock->peakQuantity($line->stock_peak_index))
                 : max(0, (int) ($line->units_per_peak ?? 0));
 
             if ($fallbackStock instanceof StockPallet && $peakUnits > 0) {
@@ -850,16 +850,10 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
     private function availablePeakUnits(StockPallet $stockPallet, ?int $preferredPeakIndex = null): int
     {
         if ($preferredPeakIndex !== null) {
-            return max(0, (int) ($stockPallet->{'peak_'.$preferredPeakIndex} ?? 0));
+            return max(0, $stockPallet->peakQuantity($preferredPeakIndex));
         }
 
-        $total = 0;
-
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakIndex) {
-            $total += max(0, (int) ($stockPallet->{'peak_'.$peakIndex} ?? 0));
-        }
-
-        return $total;
+        return array_sum(array_filter($stockPallet->peakPositions(), fn (int $units): bool => $units > 0));
     }
 
     private function dispatch(): ?GoodsDispatch

@@ -371,7 +371,7 @@ class LocationIntegrityService
             'stock_pallets.full_pallets', 'stock_pallets.peaks_count', 'stock_pallets.warehouse_pallets',
             'stock_pallets.peak_1', 'stock_pallets.peak_2', 'stock_pallets.peak_3', 'stock_pallets.peak_4',
             'stock_pallets.peak_5', 'stock_pallets.peak_6', 'stock_pallets.peak_7', 'stock_pallets.peak_8',
-            'stock_pallets.peak_9', 'stock_pallets.peak_10', 'stock_pallets.received_at',
+            'stock_pallets.peak_9', 'stock_pallets.peak_10', 'stock_pallets.additional_peaks', 'stock_pallets.pallet_count_evidenced', 'stock_pallets.received_at',
             'stock_pallets.imported_at', 'stock_pallets.status', 'stock_pallets.stock_category',
             'stock_pallets.blocked_reason', 'stock_pallets.source_sheet', 'stock_pallets.notes',
             'stock_pallets.active', 'locations.code as resolved_location_code',

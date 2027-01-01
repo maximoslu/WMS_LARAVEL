@@ -102,7 +102,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                     || $unitsPerPallet !== null
                     || ($palletCount ?? 0) > 0
                     || ($picoUnits ?? 0) > 0
-                    || collect(range(1, 10))->contains(fn (int $number): bool => filled($peaks['peak_'.$number] ?? null))
+                    || $manualPicoUnitsProvided
                     || $locationId !== null;
 
                 return array_merge([
@@ -133,7 +133,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                     || $line['units_per_pallet'] !== null
                     || $line['pallet_count'] > 0
                     || ($line['pico_units'] ?? 0) > 0
-                    || collect(range(1, 10))->contains(fn (int $number): bool => filled($line['peak_'.$number] ?? null))
+                    || collect($line)->contains(fn (mixed $quantity, string $key): bool => str_starts_with($key, 'peak_') && filled($quantity))
                     || $line['location_id'] !== null
                     || $line['unlocated_warehouse_id'] !== null
                     || filled($line['observed_pallet_count']);
@@ -205,8 +205,12 @@ class StoreGoodsReceiptRequest extends FormRequest
             'lines.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
         ];
 
-        foreach (range(1, 10) as $peakNumber) {
-            $rules['lines.*.peak_'.$peakNumber] = ['nullable', 'integer', 'min:1'];
+        foreach ($this->input('lines', []) as $index => $line) {
+            foreach (array_keys($line) as $key) {
+                if (str_starts_with($key, 'peak_')) {
+                    $rules["lines.$index.$key"] = ['nullable', 'integer', 'min:1', 'max:2147483647'];
+                }
+            }
         }
 
         return $rules;
@@ -249,8 +253,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                 $quantityUnits = (int) ($line['quantity_units'] ?? 0);
                 $unitsPerPallet = isset($line['units_per_pallet']) ? (int) $line['units_per_pallet'] : null;
                 $palletCount = (int) ($line['pallet_count'] ?? 0);
-                $picoUnits = collect(range(1, 10))
-                    ->sum(fn (int $number): int => (int) ($line['peak_'.$number] ?? 0));
+                $picoUnits = $this->validPeakTotal($this->normalizePeaks($line));
                 $locationId = (int) ($line['location_id'] ?? 0);
                 $unlocatedWarehouseId = (int) ($line['unlocated_warehouse_id'] ?? 0);
 
@@ -347,30 +350,14 @@ class StoreGoodsReceiptRequest extends FormRequest
     /** @return array<string, mixed> */
     private function normalizePeaks(array $line): array
     {
-        $hasExplicitPeaks = collect(range(1, 10))->contains(function (int $number) use ($line): bool {
-            $key = 'peak_'.$number;
-
-            return array_key_exists($key, $line) && $line[$key] !== '' && $line[$key] !== null;
-        });
-
         $peaks = [];
-
-        foreach (range(1, 10) as $number) {
-            $key = 'peak_'.$number;
-            $value = $line[$key] ?? null;
-
-            if (! $hasExplicitPeaks && $number === 1) {
-                $value = $line['pico_units'] ?? null;
+        foreach ($line as $key => $value) {
+            if (preg_match('/^peak_([1-9][0-9]{0,8})$/D', $key) && $value !== '' && $value !== null) {
+                $peaks[$key] = $value;
             }
-
-            if ($value === '' || $value === null) {
-                $peaks[$key] = null;
-
-                continue;
-            }
-
-            $validated = filter_var($value, FILTER_VALIDATE_INT);
-            $peaks[$key] = $validated === false ? $value : (int) $validated;
+        }
+        if ($peaks === [] && filled($line['pico_units'] ?? null)) {
+            $peaks['peak_1'] = $line['pico_units'];
         }
 
         return $peaks;

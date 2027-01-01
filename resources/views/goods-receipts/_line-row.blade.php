@@ -1,9 +1,10 @@
 @php
     $row = is_array($line ?? null) ? $line : [];
     $workflowLine = $workflowLine ?? false;
-    $peakValues = collect(range(1, 10))
-        ->mapWithKeys(fn (int $number): array => [$number => $row['peak_'.$number] ?? null])
-        ->filter(fn (mixed $value): bool => $value !== null && $value !== '');
+    $peakValues = collect($row)
+        ->filter(fn (mixed $value, string $key): bool => preg_match('/^peak_[1-9][0-9]*$/D', $key) && $value !== null && $value !== '')
+        ->mapWithKeys(fn (mixed $value, string $key): array => [(int) substr($key, 5) => $value])
+        ->sortKeys(SORT_NUMERIC);
 
     if ($peakValues->isEmpty() && (int) ($row['pico_units'] ?? 0) > 0) {
         $peakValues->put(1, $row['pico_units']);
@@ -284,7 +285,7 @@
                     </div>
                 @endforeach
             </div>
-            @unless ($workflowLine)<small class="helper-text">Hasta 10 picos separados. El total de la línea se actualiza automáticamente.</small>@endunless
+            @unless ($workflowLine)<small class="helper-text">Añade los picos de la línea. El total de la línea se actualiza automáticamente.</small>@endunless
         </div>
 
         @if ($workflowLine)

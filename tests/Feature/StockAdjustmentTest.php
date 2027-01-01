@@ -158,6 +158,38 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame([4800, 5000, 4800, 4700], array_values(array_filter($movement->peaks_after)));
     }
 
+    public function test_adjustment_adds_more_than_ten_peaks_and_keeps_remaining_positions_on_removal(): void
+    {
+        [$client, $item, $batch] = $this->stockFixture([
+            'quantity_units' => 100,
+            'units_per_pallet' => 100,
+            'peak_1' => 0,
+        ]);
+        $peaks = range(1, 25);
+        $actor = $this->makeUserWithRole(Role::SUPERADMIN);
+        $this->actingAs($actor)->post(route('stock.adjustments.store'), $this->validPayload($client, $item, $batch, [
+            'full_pallets' => 0,
+            'units_per_pallet' => 100,
+            'peaks' => $peaks,
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(425, $batch->fresh()->quantity_units);
+        $this->assertSame($peaks, array_values($batch->fresh()->peakPositions()));
+
+        $this->post(route('stock.adjustments.store'), $this->validPayload($client, $item, $batch, [
+            'action' => 'remove',
+            'full_pallets' => 0,
+            'units_per_pallet' => 100,
+            'peaks' => [11],
+            'note' => 'Se retira el pico once tras el recuento.',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(414, $batch->fresh()->quantity_units);
+        $this->assertSame(0, $batch->fresh()->peakQuantity(11));
+        $this->assertSame(25, $batch->fresh()->peakQuantity(25));
+        $this->assertSame(24, $batch->fresh()->peaks_count);
+    }
+
     public function test_superadmin_can_add_only_multiple_peaks_to_stock_without_location(): void
     {
         [$client, $item, $stockPallet] = $this->stockFixture([

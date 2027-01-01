@@ -1,7 +1,7 @@
 @extends('layouts.dashboard')
 
 @section('title', $scenario->name.' | MAXIMO WMS')
-@section('topbar_title', 'Planificación de capacidad')
+@section('topbar_title', 'Planificación logística')
 
 @push('head')
     @vite('resources/js/capacity-planning/index.js')
@@ -28,7 +28,7 @@
         ];
     @endphp
     <div class="cp" data-capacity-results>
-        <x-breadcrumbs :items="[['label' => 'Stock', 'href' => route('stock.index')], ['label' => 'Planificar capacidad', 'href' => route('capacity-planning.index')], ['label' => $scenario->name]]" />
+        <x-breadcrumbs :items="[['label' => 'Gestión'], ['label' => 'Planificación logística', 'href' => route('capacity-planning.index')], ['label' => $scenario->name]]" />
         <header class="cp-heading cp-split">
             <div>
                 <h1>{{ $scenario->name }}</h1>

@@ -5,6 +5,7 @@ namespace App\Services\Stock;
 use App\Models\Client;
 use App\Models\StockPallet;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\PeakBreakdown;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
@@ -296,9 +297,8 @@ class LotCanonicalizationService
             return false;
         }
 
-        return $group
-            ->flatMap(fn (StockPallet $stock): array => $this->positivePeaks($stock))
-            ->count() <= StockPallet::MAX_PEAK_COLUMNS;
+        return ! $group->sortBy(fn (StockPallet $stock): array => [$stock->getRawOriginal('lot') === LotNormalizer::NO_LOT ? 0 : 1, $stock->id])
+            ->slice(1)->contains(fn (StockPallet $stock): bool => $stock->hasReferencesPreventingPeakRemap());
     }
 
     private function stockGroupConflictReason(Collection $group): string
@@ -315,7 +315,7 @@ class LotCanonicalizationService
             return 'No se consolida automaticamente: ubicacion/almacen ambiguo sin location_id.';
         }
 
-        return 'No se consolida automaticamente: supera 10 picos o no mantiene identidad fisica compatible.';
+        return 'Las reservas o posiciones de pico trazadas requieren conservar sus partidas de origen.';
     }
 
     private function normalizeStockGroupLots(Collection $group): int
@@ -348,16 +348,14 @@ class LotCanonicalizationService
         }
 
         $duplicates = $group->reject(fn (StockPallet $stock): bool => (int) $stock->id === (int) $target->id);
-        $peaks = $group->flatMap(fn (StockPallet $stock): array => $this->positivePeaks($stock))->values()->all();
+        $peaks = PeakBreakdown::append($target->peakPositions(), $duplicates->flatMap(fn (StockPallet $stock): array => $this->positivePeaks($stock))->values()->all());
         $target->forceFill([
             'lot' => LotNormalizer::NO_LOT,
             'quantity_units' => (int) $group->sum('quantity_units'),
             'full_pallets' => (int) $group->sum('full_pallets'),
             'peaks_count' => count($peaks),
             'warehouse_pallets' => (float) $group->sum(fn (StockPallet $stock): float => (float) ($stock->warehouse_pallets ?? 0)),
-            ...collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-                ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $peaks[$number - 1] ?? 0])
-                ->all(),
+            ...PeakBreakdown::attributes($peaks),
         ])->save();
 
         $duplicateIds = $duplicates->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
@@ -387,8 +385,7 @@ class LotCanonicalizationService
      */
     private function positivePeaks(StockPallet $stock): array
     {
-        return collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->map(fn (int $number): int => (int) ($stock->{'peak_'.$number} ?? 0))
+        return collect($stock->peakPositions())
             ->filter(fn (int $value): bool => $value > 0)
             ->values()
             ->all();

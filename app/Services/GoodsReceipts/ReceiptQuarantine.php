@@ -19,6 +19,7 @@ use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
@@ -254,7 +255,7 @@ final class ReceiptQuarantine
             $before = $this->movements->snapshot($batch);
             $serials = $case->receiptLine->serial_numbers ?? [];
             StockSerials::take($batch, $serials, $batch->quantity_units, 'return', $case->goods_receipt_line_id);
-            $zeroPeaks = array_fill_keys(array_map(fn (int $number) => 'peak_'.$number, range(1, StockPallet::MAX_PEAK_COLUMNS)), 0);
+            $zeroPeaks = PeakBreakdown::attributes([]);
             StockPallet::query()->whereKey($batch->id)->update([
                 'active' => false, 'quantity_units' => 0, 'full_pallets' => 0, 'peaks_count' => 0, 'warehouse_pallets' => 0,
                 ...$zeroPeaks,

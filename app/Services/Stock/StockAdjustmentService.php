@@ -13,6 +13,7 @@ use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\Locations\Eligibility\PalletCapacity;
+use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -206,9 +207,7 @@ class StockAdjustmentService
             'active' => true,
         ];
 
-        foreach ($this->peakColumns($request->peaks()) as $column => $value) {
-            $attributes[$column] = $value;
-        }
+        $attributes += PeakBreakdown::fromList($request->peaks());
         $identity = new StockBatchIdentity(
             clientId: $request->clientId(),
             itemId: (int) $item->id,
@@ -305,7 +304,7 @@ class StockAdjustmentService
 
     private function applyBreakdown(StockPallet $stockPallet, StoreStockAdjustmentRequest $request, int $quantityUnits): void
     {
-        $peaks = $this->peakValues($stockPallet);
+        $peaks = $stockPallet->peakPositions();
 
         if ($request->action() === StoreStockAdjustmentRequest::ACTION_REMOVE) {
             foreach ($request->peaks() as $peak) {
@@ -320,37 +319,11 @@ class StockAdjustmentService
                 unset($peaks[$index]);
             }
         } else {
-            $peaks = [...$peaks, ...$request->peaks()];
+            $peaks = PeakBreakdown::append($peaks, $request->peaks());
         }
 
         $stockPallet->quantity_units = $quantityUnits;
 
-        foreach ($this->peakColumns(array_values($peaks)) as $column => $value) {
-            $stockPallet->{$column} = $value;
-        }
-    }
-
-    /** @return list<int> */
-    private function peakValues(StockPallet $stockPallet): array
-    {
-        return collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->map(fn (int $index): int => (int) ($stockPallet->{'peak_'.$index} ?? 0))
-            ->filter(fn (int $peak): bool => $peak > 0)
-            ->values()
-            ->all();
-    }
-
-    /** @param list<int> $peaks
-     * @return array<string, int>
-     */
-    private function peakColumns(array $peaks): array
-    {
-        $columns = [];
-
-        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $index) {
-            $columns['peak_'.$index] = (int) ($peaks[$index - 1] ?? 0);
-        }
-
-        return $columns;
+        $stockPallet->fill(PeakBreakdown::attributes($peaks));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPeakBreakdown;
 use App\Models\Concerns\NormalizesLotAttribute;
 use Database\Factories\GoodsReceiptLineFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ class GoodsReceiptLine extends Model
     /** @use HasFactory<GoodsReceiptLineFactory> */
     use HasFactory;
 
+    use HasPeakBreakdown;
     use NormalizesLotAttribute;
 
     public const MAX_PEAK_COLUMNS = 10;
@@ -41,6 +43,7 @@ class GoodsReceiptLine extends Model
         'peak_8',
         'peak_9',
         'peak_10',
+        'additional_peaks',
         'location_id',
         'unlocated_warehouse_id',
         'notes',
@@ -67,17 +70,14 @@ class GoodsReceiptLine extends Model
             'peak_8' => 'integer',
             'peak_9' => 'integer',
             'peak_10' => 'integer',
+            'additional_peaks' => 'array',
         ];
     }
 
     /** @return list<int> */
     public function peakUnits(): array
     {
-        $peaks = collect(range(1, self::MAX_PEAK_COLUMNS))
-            ->map(fn (int $number): int => (int) ($this->{'peak_'.$number} ?? 0))
-            ->filter(fn (int $value): bool => $value > 0)
-            ->values()
-            ->all();
+        $peaks = array_values(array_filter($this->peakPositions(), fn (int $units): bool => $units > 0));
 
         if ($peaks === [] && (int) ($this->pico_units ?? 0) > 0) {
             return [(int) $this->pico_units];

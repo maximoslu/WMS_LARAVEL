@@ -9,7 +9,7 @@
 
 @section('content')
     <div class="cp">
-        <x-breadcrumbs :items="[['label' => 'Planificar capacidad', 'href' => route('capacity-planning.index')], ['label' => $scenario->name, 'href' => route('capacity-planning.show', $scenario)], ['label' => 'Contraste de capacidad']]" />
+        <x-breadcrumbs :items="[['label' => 'Planificación logística', 'href' => route('capacity-planning.index')], ['label' => $scenario->name, 'href' => route('capacity-planning.show', $scenario)], ['label' => 'Contraste de capacidad']]" />
         <section class="cp-panel">
             <h1>{{ $site['name'] }} · Contraste de capacidad</h1>
             <p>{{ $report['source'] === 'synthetic' ? 'Muestra sintética' : 'Jornadas declaradas como observadas' }} · {{ $report['rows']->count() }} jornadas comparables.</p>

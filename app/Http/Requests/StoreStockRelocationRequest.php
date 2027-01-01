@@ -247,8 +247,7 @@ class StoreStockRelocationRequest extends FormRequest
 
     private function hasPhysicalStock(StockPallet $stockPallet): bool
     {
-        $peakTotal = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
-            ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
+        $peakTotal = array_sum($stockPallet->peakPositions());
 
         return (int) $stockPallet->quantity_units > 0
             || (int) $stockPallet->full_pallets > 0
