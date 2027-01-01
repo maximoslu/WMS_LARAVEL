@@ -481,7 +481,7 @@
                                             <span class="status-badge batch-status-badge{{ $row['batch_status'] ? ' batch-status-badge--'.$row['batch_status'] : '' }}">
                                                 {{ $row['batch_status_label'] }}
                                             </span>
-                                            @if (! in_array($row['stock_category_label'], [$row['item_status_label'], $row['batch_status_label']], true))
+                                            @if (! in_array(mb_strtoupper($row['stock_category_label']), array_map('mb_strtoupper', [$row['item_status_label'], $row['batch_status_label']]), true))
                                                 <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
         {{ $row['stock_category_label'] }}
                                                 </span>
@@ -520,7 +520,7 @@
                                                         <div><dt>Palés completos</dt><dd>{{ number_format($row['full_pallets'], 0, ',', '.') }}</dd></div>
                                                         <div><dt>Picos</dt><dd>{{ number_format($row['peaks_count'], 0, ',', '.') }}</dd></div>
                                                     @else
-                                                        <div><dt>Pallets almacen</dt><dd>{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</dd></div>
+                                                        <div><dt>Pallets almacen (registro)</dt><dd>{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</dd></div>
                                                         <div><dt>Palés completos</dt><dd>{{ number_format($row['full_pallets'], 0, ',', '.') }}</dd></div>
                                                         @if (($row['evidenced_pallets'] ?? null) !== null)
                                                             <div><dt>Palés físicos acreditados</dt><dd>{{ $row['evidenced_pallets'] }}</dd></div>
@@ -548,7 +548,7 @@
                                                         <span class="status-badge batch-status-badge{{ $row['batch_status'] ? ' batch-status-badge--'.$row['batch_status'] : '' }}">
                                                             {{ $row['batch_status_label'] }}
                                                         </span>
-                                                        @if (! in_array($row['stock_category_label'], [$row['item_status_label'], $row['batch_status_label']], true))
+                                                        @if (! in_array(mb_strtoupper($row['stock_category_label']), array_map('mb_strtoupper', [$row['item_status_label'], $row['batch_status_label']]), true))
                                                             <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
         {{ $row['stock_category_label'] }}
                                                             </span>
@@ -632,7 +632,7 @@
                             <span class="status-badge batch-status-badge{{ $row['batch_status'] ? ' batch-status-badge--'.$row['batch_status'] : '' }}">
                                 {{ $row['batch_status_label'] }}
                             </span>
-                            @if (! in_array($row['stock_category_label'], [$row['item_status_label'], $row['batch_status_label']], true))
+                            @if (! in_array(mb_strtoupper($row['stock_category_label']), array_map('mb_strtoupper', [$row['item_status_label'], $row['batch_status_label']]), true))
                                 <span class="status-badge batch-status-badge batch-status-badge--{{ $row['stock_category'] }}">
         {{ $row['stock_category_label'] }}
                                 </span>
@@ -672,7 +672,7 @@
                                 <strong>{{ $row['units_per_pallet_label'] }}</strong>
                             </div>
                             <div>
-                                <span>Pallets almacen</span>
+                                <span>Pallets almacen (registro)</span>
                                 <strong>{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</strong>
                             </div>
                             <div>
