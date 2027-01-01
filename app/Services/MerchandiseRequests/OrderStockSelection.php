@@ -15,6 +15,7 @@ use App\Support\Stock\StockVariantCatalog;
 use App\Support\WmsLineType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class OrderStockSelection
 {
@@ -26,23 +27,39 @@ final class OrderStockSelection
 
     public function search(int $clientId, string $term): array
     {
-        $items = SearchTerm::rank($this->items($clientId)->select('items.*'), $term, ['items.sku', 'items.description'], 'codes')
-            ->orderBy('sku')->orderBy('id')->limit(15)->get();
+        $matches = SearchTerm::rank($this->items($clientId)->select('items.sku'), $term, ['items.sku', 'items.description'], 'codes')
+            ->reorder()->toBase();
+        $skus = DB::query()->fromSub($matches, 'matches')->selectRaw('sku, MIN(match_rank) AS match_rank')
+            ->groupBy('sku')->orderBy('match_rank')->orderBy('sku')->limit(15);
+        $ids = $this->items($clientId)->joinSub($skus, 'matching_skus', 'matching_skus.sku', '=', 'items.sku')
+            ->selectRaw("COALESCE(MIN(CASE WHEN items.lot_key = '' THEN items.id END), MIN(items.id)) AS catalog_id")
+            ->groupBy('matching_skus.sku', 'matching_skus.match_rank')
+            ->orderBy('matching_skus.match_rank')->orderBy('matching_skus.sku')->toBase()->pluck('catalog_id');
+        $items = $this->items($clientId)->whereIn('id', $ids)->get()->keyBy('id');
 
-        return $items->map(fn (Item $item) => $this->reference($item))->all();
+        return $ids->filter(fn ($id): bool => $items->has($id))->map(fn ($id) => $this->reference($items[$id]))->values()->all();
     }
 
     public function detail(int $clientId, int $itemId, bool $isClient): array
     {
-        $item = $this->items($clientId)->findOrFail($itemId);
-        $stock = $this->stock($clientId, collect([$item->id]), display: true);
+        $selected = $this->items($clientId)->findOrFail($itemId);
+        $aliases = $this->aliases($clientId, collect([$selected->sku]));
+        $item = $aliases->first() ?? abort(404);
+        $stock = $this->stock($clientId, $aliases->pluck('id'), display: true);
         $batches = collect($stock)->filter(fn (array $candidate): bool => $candidate['units'] > 0)
             ->map(function (array $candidate) use ($item, $isClient): array {
                 $batch = $candidate['batch'];
                 $receipt = $batch->goodsReceipt;
 
+                $batchItem = $batch->item;
+                $mode = $batchItem->effectiveMerchandiseManagementMode();
+
                 return [
                     'id' => $batch->id,
+                    'item_id' => $batchItem->id,
+                    'allows_units' => $mode !== MerchandiseManagementMode::Pallets,
+                    'allows_pallets' => $mode !== MerchandiseManagementMode::Units,
+                    'boxes' => array_values($batchItem->boxPresentations()),
                     'lot' => $batch->lot,
                     'received_on' => $batch->received_at?->format('d/m/Y'),
                     'registered_at' => ($receipt?->stock_applied_at ?? $receipt?->confirmed_at ?? $batch->imported_at)
@@ -62,12 +79,14 @@ final class OrderStockSelection
 
         return [
             ...$this->reference($item),
-            'allows_units' => $item->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets,
-            'allows_pallets' => $item->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Units,
+            'allows_units' => $aliases->contains(fn (Item $alias): bool => $alias->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets),
+            'allows_pallets' => $aliases->contains(fn (Item $alias): bool => $alias->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Units),
             'allows_deficit' => $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units
                 && $item->client->allowsUnitStockDeficit(),
             'rotation' => ($item->client->stock_rotation_policy ?? StockRotationPolicy::Fifo)->label(),
-            'boxes' => array_values($item->boxPresentations()),
+            'boxes' => $batches->flatMap(fn (array $batch) => $batch['boxes'])
+                ->unique(fn (array $box): string => $box['units_per_box'].':'.$box['name'])
+                ->values()->all(),
             'available_units' => $batches->sum('units'),
             'lots' => $batches->groupBy('lot')->map(fn (Collection $rows): array => [
                 'lot' => $rows[0]['lot'],
@@ -85,19 +104,21 @@ final class OrderStockSelection
         }
 
         $ids = $rows->pluck('item_id')->filter(fn ($id): bool => is_numeric($id))->unique();
-        $items = $this->items($clientId)->whereIn('id', $ids)->get()->keyBy('id');
+        $selected = $this->items($clientId)->whereIn('id', $ids)->get()->keyBy('id');
+        $items = $this->aliases($clientId, $selected->pluck('sku')->unique())->keyBy('id');
+        $aliasesBySku = $items->groupBy(fn (Item $item): string => $this->skuKey($item), preserveKeys: true);
         $stock = $this->stock($clientId, $items->keys());
-        $ordered = collect($stock)->groupBy(fn (array $candidate) => $candidate['batch']->item_id, preserveKeys: true)
-            ->map(fn (Collection $batches) => $batches->sortBy(fn (array $entry) => (
-                $items[$entry['batch']->item_id]->client->stock_rotation_policy ?? StockRotationPolicy::Fifo
-            )->priority($entry['batch']))->keys()->all());
+        $policy = $items->first()?->client->stock_rotation_policy ?? StockRotationPolicy::Fifo;
+        $ordered = collect($stock)->groupBy(fn (array $candidate): string => $this->skuKey($candidate['batch']->item), preserveKeys: true)
+            ->map(fn (Collection $batches) => $batches->sortBy(fn (array $entry) => $policy->priority($entry['batch']))->keys()->all());
         $parts = [];
         $errors = [];
 
         // Place explicit requests first so automatic selections cannot take their stock.
         foreach ($rows->sortBy(fn (array $row): array => [blank($row['stock_pallet_id'] ?? null), blank($row['stock_lot'] ?? null)]) as $key => $row) {
-            $item = $items->get(is_numeric($row['item_id'] ?? null) ? (int) $row['item_id'] : 0);
-            if ($item === null) {
+            $item = $selected->get(is_numeric($row['item_id'] ?? null) ? (int) $row['item_id'] : 0);
+            $aliases = $item === null ? null : $aliasesBySku->get($this->skuKey($item));
+            if ($item === null || $aliases === null) {
                 $errors["lines.$key.item_id"] = 'Selecciona una referencia válida para este cliente.';
 
                 continue;
@@ -108,14 +129,20 @@ final class OrderStockSelection
                 ? LotNormalizer::normalize($row['stock_lot'])
                 : null;
             $pinned = filled($row['stock_pallet_id'] ?? null) ? (int) $row['stock_pallet_id'] : null;
-            $candidates = $pinned !== null ? [$pinned] : $ordered->get($item->id, []);
+            $candidates = $pinned !== null ? [$pinned] : $ordered->get($this->skuKey($item), []);
             $requested = (int) $row['quantity'];
             $type = $row['line_type'] ?? WmsLineType::PALLET;
             $unitDemand = $type === WmsLineType::UNIT && $lot === null && $pinned === null
                 && $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units;
-            $box = is_string($row['box_name'] ?? null) ? ($item->boxPresentations()[$row['box_name']] ?? null) : null;
-            $boxFactor = $type === 'box' ? ($box['units_per_box'] ?? 0) : 1;
-            if ($boxFactor < 1) {
+            $boxName = is_string($row['box_name'] ?? null) ? $row['box_name'] : '';
+            $boxFactor = $type === 'box'
+                ? (int) ($row['box_factor'] ?? $item->boxPresentations()[$boxName]['units_per_box'] ?? 0)
+                : 1;
+            $boxItems = $type === 'box' ? $aliases->filter(fn (Item $alias): bool => $boxFactor > 0
+                && ($alias->boxPresentations()[$boxName]['units_per_box'] ?? null) === $boxFactor) : $aliases;
+            if ($type === 'box' && ($boxItems->isEmpty()
+                || ($pinned !== null && isset($stock[$pinned]) && $aliases->has($stock[$pinned]['batch']->item_id)
+                    && ! $boxItems->has($stock[$pinned]['batch']->item_id)))) {
                 $errors["lines.$key.box_name"] = 'Selecciona un embalaje de caja definido en la ficha del artículo.';
 
                 continue;
@@ -125,8 +152,15 @@ final class OrderStockSelection
             $selection = [];
             foreach ($candidates as $batchId) {
                 $available = $stock[$batchId] ?? null;
-                if ($available === null || (int) $available['batch']->item_id !== (int) $item->id
+                if ($available === null || ! $boxItems->has($available['batch']->item_id)
                     || ($lot !== null && $available['batch']->lot !== $lot)) {
+                    continue;
+                }
+
+                $mode = $available['batch']->item->effectiveMerchandiseManagementMode();
+                if ((in_array($type, [WmsLineType::UNIT, 'box'], true) && $mode === MerchandiseManagementMode::Pallets)
+                    || (! in_array($type, [WmsLineType::UNIT, 'box'], true) && $mode === MerchandiseManagementMode::Units
+                        && (int) $available['batch']->item_id !== (int) $item->id)) {
                     continue;
                 }
 
@@ -146,11 +180,15 @@ final class OrderStockSelection
                 continue;
             }
 
-            if ($unitDemand) {
-                // Unit-demand lines are still planned and confirmed by the warehouse.
+            if ($unitDemand && $aliases->count() === 1) {
+                // A single catalog item can still be planned and confirmed as generic unit demand.
                 $parts[$key] = [$row];
 
                 continue;
+            }
+
+            if ($remaining > 0) {
+                $selection[] = ['item_id' => $item->id, 'batch_id' => null, 'peak' => null, 'quantity' => $remaining, 'units' => $remaining];
             }
 
             $needed = (int) $row['required_units'];
@@ -170,6 +208,7 @@ final class OrderStockSelection
                 }
                 $needed -= $target ?? 0;
                 $parts[$key][] = array_replace($row, [
+                    'item_id' => $part['item_id'],
                     'stock_pallet_id' => $part['batch_id'],
                     'stock_peak_index' => $part['peak'],
                     'quantity' => $part['quantity'],
@@ -223,7 +262,8 @@ final class OrderStockSelection
                 continue;
             }
             $item = $items->get((int) $row['item_id']);
-            if ($item === null) {
+            $aliases = $item === null ? null : $aliasesBySku->get($this->skuKey($item));
+            if ($item === null || $aliases === null) {
                 continue;
             }
 
@@ -266,6 +306,17 @@ final class OrderStockSelection
             ->whereNotIn('status', [Item::STATUS_BLOCKED, Item::STATUS_OBSOLETE])
             ->whereNotIn('stock_category', [Item::CATEGORY_BLOCKED, Item::CATEGORY_OBSOLETE])
             ->with('client');
+    }
+
+    private function aliases(int $clientId, Collection $skus): Collection
+    {
+        return $this->items($clientId)->whereIn('sku', $skus)
+            ->orderByRaw("CASE WHEN lot_key = '' THEN 0 ELSE 1 END")->orderBy('id')->get();
+    }
+
+    private function skuKey(Item $item): string
+    {
+        return mb_strtoupper($item->sku);
     }
 
     private function reference(Item $item): array
@@ -323,7 +374,7 @@ final class OrderStockSelection
 
                 $stock['units'] -= $units;
                 unset($stock['peaks'][$index]);
-                $parts[] = ['batch_id' => $batch->id, 'peak' => $index, 'quantity' => 1, 'units' => $units];
+                $parts[] = ['item_id' => $batch->item_id, 'batch_id' => $batch->id, 'peak' => $index, 'quantity' => 1, 'units' => $units];
                 if (count($parts) === $remaining) {
                     break;
                 }
@@ -346,6 +397,6 @@ final class OrderStockSelection
             $stock['pallets'] -= $quantity;
         }
 
-        return [['batch_id' => $batch->id, 'peak' => null, 'quantity' => $quantity, 'units' => $units]];
+        return [['item_id' => $batch->item_id, 'batch_id' => $batch->id, 'peak' => null, 'quantity' => $quantity, 'units' => $units]];
     }
 }

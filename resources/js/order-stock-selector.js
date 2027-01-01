@@ -6,18 +6,21 @@ const matches = (value, filter) => value.toLocaleLowerCase().includes(filter.tri
 export function orderStockLineKey(line) {
     return JSON.stringify([
         line.item_id, line.line_type, line.stock_pallet_id ?? null,
-        line.stock_peak_index ?? null, line.box_name ?? null,
+        line.stock_peak_index ?? null, line.box_name ?? null, line.box_factor ?? null,
         line.stock_pallet_id ? null : line.stock_lot ?? null,
     ]);
 }
 
 export function orderStockOptions(reference, lot, batch) {
     const batches = batch ? [batch] : reference.batches.filter((entry) => !lot || entry.lot === lot);
-    const sum = (getAmount) => batches.reduce((total, entry) => total + getAmount(entry), 0);
+    const sum = (rows, getAmount) => rows.reduce((total, entry) => total + getAmount(entry), 0);
     const options = [];
-    const units = sum((entry) => entry.units);
-    const pallets = sum((entry) => entry.pallets);
-    const peaks = sum((entry) => {
+    const unitBatches = batches.filter((entry) => entry.allows_units ?? reference.allows_units);
+    const palletBatches = batches.filter((entry) => entry.allows_pallets ?? reference.allows_pallets);
+    const units = sum(batches, (entry) => entry.units);
+    const unitCapacity = sum(unitBatches, (entry) => entry.units);
+    const pallets = sum(palletBatches, (entry) => entry.pallets);
+    const peaks = sum(palletBatches, (entry) => {
         let available = entry.units;
 
         return Object.values(entry.peaks).filter((size) => {
@@ -28,10 +31,10 @@ export function orderStockOptions(reference, lot, batch) {
     });
     const allowsDeficit = !batch && !lot && reference.allows_deficit;
 
-    if (reference.allows_pallets && pallets > 0) {
+    if (pallets > 0) {
         options.push({ label: 'Palés completos', line_type: 'pallet', quantity_max: pallets });
     }
-    if (reference.allows_pallets && peaks > 0) {
+    if (peaks > 0) {
         options.push({ label: 'Picos (automático)', line_type: 'peak', quantity_max: peaks });
         if (batch) {
             for (const [slot, size] of Object.entries(batch.peaks)) {
@@ -42,10 +45,12 @@ export function orderStockOptions(reference, lot, batch) {
             }
         }
     }
-    if (reference.allows_units && (units > 0 || allowsDeficit)) {
-        options.push({ label: 'Unidades', line_type: 'unit', quantity_max: allowsDeficit ? null : units });
-        for (const box of reference.boxes) {
-            const maximum = sum((entry) => Math.floor(entry.units / box.units_per_box));
+    if (unitCapacity > 0 || allowsDeficit) {
+        options.push({ label: 'Unidades', line_type: 'unit', quantity_max: allowsDeficit ? null : unitCapacity });
+        for (const box of batch?.boxes ?? reference.boxes) {
+            const compatible = unitBatches.filter((entry) => !entry.boxes
+                || entry.boxes.some((option) => option.name === box.name && option.units_per_box === box.units_per_box));
+            const maximum = sum(compatible, (entry) => Math.floor(entry.units / box.units_per_box));
             if (maximum > 0) {
                 options.push({
                     label: box.name + ' · ' + number.format(box.units_per_box) + ' uds./caja',
@@ -58,7 +63,7 @@ export function orderStockOptions(reference, lot, batch) {
 
     return options.map((option) => ({
         ...option,
-        item_id: reference.item_id,
+        item_id: batch?.item_id ?? reference.item_id,
         sku: reference.sku,
         description: reference.description,
         stock_lot: lot || null,

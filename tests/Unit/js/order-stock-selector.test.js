@@ -35,3 +35,19 @@ test('counts whole boxes by batch and honors unit deficit only for unspecific de
     assert.equal(option.line_type, 'unit');
     assert.equal(option.quantity_max, null);
 });
+
+test('keeps the alias origin and totals only boxes with the same factor', () => {
+    const mixed = {
+        ...reference,
+        boxes: [{ name: 'Caja A', units_per_box: 12 }, { name: 'Caja A', units_per_box: 10 }],
+        batches: [
+            { ...reference.batches[0], item_id: 18, boxes: [{ name: 'Caja A', units_per_box: 12 }] },
+            { ...reference.batches[1], item_id: 15, boxes: [{ name: 'Caja A', units_per_box: 10 }] },
+        ],
+    };
+    const manual = orderStockOptions(mixed, '', mixed.batches[0]);
+    assert.equal(manual[0].item_id, 18);
+    const boxes = orderStockOptions(mixed, '', null).filter((choice) => choice.line_type === 'box');
+    assert.deepEqual(boxes.map((box) => [box.box_factor, box.quantity_max]), [[12, 10], [10, 11]]);
+    assert.notEqual(orderStockLineKey(boxes[0]), orderStockLineKey(boxes[1]));
+});

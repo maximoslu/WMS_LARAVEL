@@ -173,6 +173,89 @@ class OrderStockSelectionTest extends TestCase
         $this->assertSame([100, 50], array_column($parts, 'loaded_partial_units'));
     }
 
+    public function test_legacy_aliases_return_one_sku_and_preserve_the_origin_item_for_manual_and_fifo_stock(): void
+    {
+        $client = Client::factory()->create();
+        $alias = Item::factory()->for($client)->create([
+            'sku' => 'INC-CEREAL', 'lot_key' => 'HIST', 'description' => 'Descripción histórica exclusiva', 'units_per_pallet' => 100,
+        ]);
+        $item = Item::factory()->for($client)->create([
+            'sku' => 'INC-CEREAL', 'lot_key' => '', 'description' => 'Referencia principal', 'units_per_pallet' => 100,
+        ]);
+        $alias->codes()->create(['client_id' => $client->id, 'value' => '0987654321098', 'kind' => 'barcode']);
+        foreach (range(1, 16) as $index) {
+            Item::factory()->for($client)->create(['sku' => 'INC-CEREAL', 'lot_key' => "HIST-$index"]);
+        }
+        $otherReference = Item::factory()->for($client)->create(['sku' => 'INC-OTRA']);
+        $foreign = Item::factory()->create(['sku' => 'INC-CEREAL', 'lot_key' => 'HIST']);
+        $primaryBatch = $this->batch($item, 'L-ORDEN', '2026-03-01');
+        $aliasBatch = $this->batch($alias, 'L-ORDEN', '2026-02-01');
+        $foreignBatch = $this->batch($foreign, 'L-ORDEN', '2026-01-01');
+
+        $portal = $this->actor(Role::CLIENTE, $client);
+        $search = fn (string $term) => $this->actingAs($portal)->getJson(route('merchandise-requests.items.search', [
+            'client_id' => $foreign->client_id, 'catalog' => 1, 'q' => $term,
+        ]))->assertOk();
+        $search('INC-')->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.item_id', $item->id)->assertJsonPath('data.1.item_id', $otherReference->id);
+        $search('histórica exclusiva')->assertJsonCount(1, 'data')->assertJsonPath('data.0.item_id', $item->id);
+        $search('0987654321098')->assertJsonCount(1, 'data')->assertJsonPath('data.0.item_id', $item->id);
+
+        $this->getJson(route('merchandise-requests.items.search', ['item_id' => $item->id]))->assertOk()
+            ->assertJsonCount(2, 'data.batches')
+            ->assertJsonPath('data.batches.0.id', $aliasBatch->id)
+            ->assertJsonPath('data.batches.0.item_id', $alias->id)
+            ->assertJsonPath('data.batches.1.id', $primaryBatch->id)
+            ->assertJsonPath('data.available_units', 200);
+
+        $payload = ['service_level' => 'standard_24h', 'lines' => [[
+            'item_id' => $item->id, 'line_type' => 'pallet', 'stock_lot' => 'L-ORDEN', 'quantity' => 2,
+        ]]];
+        $this->post(route('merchandise-requests.store'), $payload)->assertSessionHasNoErrors();
+        $lines = MerchandiseRequest::query()->latest('id')->firstOrFail()->lines()->orderBy('id')->get();
+        $this->assertSame([$alias->id, $item->id], $lines->pluck('item_id')->all());
+        $this->assertSame([$aliasBatch->id, $primaryBatch->id], $lines->pluck('stock_pallet_id')->all());
+
+        $payload['lines'][0]['quantity'] = 1;
+        $payload['lines'][0]['stock_pallet_id'] = $aliasBatch->id;
+        $this->post(route('merchandise-requests.store'), $payload)->assertSessionHasNoErrors();
+        $this->assertSame($alias->id, MerchandiseRequest::query()->latest('id')->firstOrFail()->lines()->sole()->item_id);
+        $payload['lines'][0]['stock_pallet_id'] = $foreignBatch->id;
+        $this->post(route('merchandise-requests.store'), $payload)->assertSessionHasErrors('lines.0.stock_pallet_id');
+    }
+
+    public function test_alias_unit_demand_preserves_available_stock_and_boxes_use_the_selected_factor(): void
+    {
+        $client = Client::factory()->create(['id' => 4, 'code' => 'TIAUTO', 'allow_unit_stock_deficit' => true]);
+        $presentation = fn (int $factor): array => [
+            'merchandise_management_mode' => 'units', 'sku' => 'UNIDADES-INC',
+            'catalog' => ['packages' => [['name' => 'Módulo', 'units_per_box' => $factor]]],
+        ];
+        $item = Item::factory()->for($client)->create(['lot_key' => ''] + $presentation(10));
+        $alias = Item::factory()->for($client)->create(['lot_key' => 'LEGADO'] + $presentation(12));
+        $loose = ['quantity_units' => 60, 'units_per_pallet' => 0, 'warehouse_pallets' => 0];
+        $aliasBatch = $this->batch($alias, 'L-ALIAS', '2026-01-01', attributes: $loose);
+        $primaryBatch = $this->batch($item, 'L-ACTUAL', '2026-02-01', attributes: $loose);
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $payload = ['client_id' => $client->id, 'service_level' => 'standard_24h', 'lines' => [[
+            'item_id' => $item->id, 'line_type' => 'unit', 'quantity' => 150,
+        ]]];
+        $this->actingAs($admin)->post(route('merchandise-requests.store'), $payload)->assertSessionHasNoErrors();
+        $lines = MerchandiseRequest::query()->latest('id')->firstOrFail()->lines()->orderBy('id')->get();
+        $this->assertSame([$alias->id, $item->id, $item->id], $lines->pluck('item_id')->all());
+        $this->assertSame([$aliasBatch->id, $primaryBatch->id, null], $lines->pluck('stock_pallet_id')->all());
+        $this->assertSame([60, 60, 30], $lines->pluck('requested_units')->all());
+
+        $payload['lines'][0] = ['item_id' => $item->id, 'line_type' => 'box', 'box_name' => 'Módulo', 'box_factor' => 10, 'quantity' => 6];
+        $this->post(route('merchandise-requests.store'), $payload)->assertSessionHasNoErrors();
+        $line = MerchandiseRequest::query()->latest('id')->firstOrFail()->lines()->sole();
+        $this->assertSame($primaryBatch->id, $line->stock_pallet_id);
+        $this->assertSame(60, $line->requested_units);
+
+        $payload['lines'][0]['stock_pallet_id'] = $aliasBatch->id;
+        $this->post(route('merchandise-requests.store'), $payload)->assertSessionHasErrors('lines.0.box_name');
+    }
+
     private function batch(Item $item, ?string $lot, string $received, int $pallets = 1, array $attributes = []): StockPallet
     {
         return StockPallet::factory()->for($item)->create(array_replace([
