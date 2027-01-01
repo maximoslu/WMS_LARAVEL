@@ -183,6 +183,8 @@
                 <h3 id="order-lines-title">Líneas del pedido</h3>
             </div>
 
+            @include('merchandise-requests.operational-lines')
+
             @if ($canAddInternalLine)
                 <form
                     method="POST"
@@ -360,7 +362,6 @@
                 </form>
             @endif
 
-            @include('merchandise-requests.operational-lines')
         </section>
 
         @include('merchandise-requests._logistics-preparation')
@@ -386,37 +387,32 @@
                     </dl>
                 </details>
             @endif
-        </div>
+            @unless ($isClient || $merchandiseRequest->isDraft())
+                <details class="surface-card compact-card order-detail-disclosure" @if ($errors->has('status')) open @endif>
+                    <summary>
+                        <strong>Más acciones</strong> <small>Cambiar estado del pedido</small>
+                    </summary>
 
-        @unless ($isClient || $merchandiseRequest->isDraft())
-            <details class="surface-card compact-card order-secondary-actions order-detail-disclosure" @if ($errors->has('status')) open @endif>
-                <summary>
-                    <div>
-                        <strong>Más acciones</strong>
-                        <span>Cambiar estado del pedido</span>
+                    <div class="order-secondary-grid">
+                        <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}" class="wms-action-card">
+                            @csrf
+                            @method('PATCH')
+
+                            <label class="auth-field">
+                                <span>Nuevo estado</span>
+                                <select name="status" class="auth-input">
+                                    @foreach (\App\Models\MerchandiseRequest::statusOptions() as $status => $label)
+                                        <option value="{{ $status }}" @selected($merchandiseRequest->status === $status)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+
+                            <button type="submit" class="button-secondary compact-button btn-compact">Guardar estado</button>
+                        </form>
+
                     </div>
-                </summary>
-
-                <div class="order-secondary-grid">
-                    <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}" class="wms-action-card">
-                        @csrf
-                        @method('PATCH')
-
-                        <label class="auth-field">
-                            <span>Nuevo estado</span>
-                            <select name="status" class="auth-input">
-                                @foreach (\App\Models\MerchandiseRequest::statusOptions() as $status => $label)
-                                    <option value="{{ $status }}" @selected($merchandiseRequest->status === $status)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-
-                        <button type="submit" class="button-secondary compact-button btn-compact">Guardar estado</button>
-                    </form>
-
-                </div>
-            </details>
-        @endunless
-
+                </details>
+            @endunless
+        </div>
     </div>
 @endsection

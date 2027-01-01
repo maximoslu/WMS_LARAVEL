@@ -50,7 +50,7 @@
 
 @php($documented = $detail['shipments']->filter(fn ($row) => $row['delivery_note'] || (! $isClient && $row['dispatch']->decaDocument)))
 <details class="surface-card compact-card order-detail-disclosure">
-    <summary><strong>Documentación</strong> <small>{{ $documented->count() }} con documentación@unless ($isClient || $merchandiseRequest->isDraft()) · Preparación imprimible@endunless</small></summary>
+    <summary><strong>Documentación</strong> <small>{{ $documented->isEmpty() ? 'Sin albaranes'.($isClient ? '' : ' ni DECA') : $documented->count().' salidas con documentos' }}@unless ($isClient || $merchandiseRequest->isDraft()) · Preparación imprimible@endunless</small></summary>
     <div class="order-detail-disclosure-body" id="order-documents-title">
         <ul class="order-operation-list">
             @unless ($isClient || $merchandiseRequest->isDraft())
