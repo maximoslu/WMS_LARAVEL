@@ -98,13 +98,14 @@ export function bindOrderStockSelector(form, onChange, setFeedback) {
             ? presentations.map((option, index) => [String(index), option.label])
             : [['', 'Sin existencias elegibles']]);
         typeSelect.disabled = presentations.length === 0;
+        const peakCount = Object.keys(batch?.peaks ?? {}).length;
         batchInfo.textContent = batch ? [
             'Partida #' + batch.id,
             batch.received_on ? 'Entrada ' + batch.received_on : 'Fecha de entrada sin registrar',
             lotName(batch.lot),
             number.format(batch.units) + ' uds.',
-            number.format(batch.pallets) + ' palés completos',
-            Object.keys(batch.peaks).length ? number.format(Object.keys(batch.peaks).length) + ' picos elegibles' : null,
+            number.format(batch.pallets) + (batch.pallets === 1 ? ' palé completo' : ' palés completos'),
+            peakCount > 0 ? number.format(peakCount) + (peakCount === 1 ? ' pico elegible' : ' picos elegibles') : null,
             batch.location_label,
             batch.receipt,
             batch.registered_at ? 'Registro ' + batch.registered_at : null,

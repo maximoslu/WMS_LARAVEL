@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\ReceiptQuarantineCase;
@@ -11,6 +13,7 @@ use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Stock\StockRotation;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -136,6 +139,37 @@ class OrderStockSelectionTest extends TestCase
         $this->assertSame([$earlierExpiry->id, $peak->id], $lines->pluck('stock_pallet_id')->all());
         $this->assertSame([100, 40], $lines->pluck('requested_units')->all());
         $this->assertSame(100, $earlierArrival->fresh()->quantity_units);
+    }
+
+    public function test_generic_unit_demand_uses_fifo_and_skips_quarantine_and_inactive_warehouses_at_loading(): void
+    {
+        $client = Client::factory()->create();
+        $item = Item::factory()->for($client)->create(['merchandise_management_mode' => 'units']);
+        $loose = ['quantity_units' => 100, 'units_per_pallet' => 0, 'warehouse_pallets' => 0];
+        $newest = $this->batch($item, 'L-NUEVO', '2026-03-01', attributes: $loose);
+        $oldest = $this->batch($item, 'L-ANTIGUO', '2026-02-01', attributes: $loose);
+        $inactive = Warehouse::factory()->for($client)->inactive()->create();
+        $this->batch($item, 'L-NAVE-CERRADA', '2026-01-01', attributes: $loose + ['unlocated_warehouse_id' => $inactive->id]);
+        $this->batch($item, 'L-CUARENTENA', '2026-01-01', attributes: $loose + ['blocked_reason' => ReceiptQuarantineCase::BATCH_MARKER.'1']);
+
+        $portal = $this->actor(Role::CLIENTE, $client);
+        $this->actingAs($portal)->post(route('merchandise-requests.store'), [
+            'service_level' => 'standard_24h',
+            'lines' => [['item_id' => $item->id, 'line_type' => 'unit', 'quantity' => 150]],
+        ])->assertSessionHasNoErrors();
+
+        $order = MerchandiseRequest::query()->sole();
+        $requested = $order->lines()->sole();
+        $this->assertNull($requested->stock_pallet_id);
+        $dispatch = GoodsDispatch::factory()->for($client)->create(['merchandise_request_id' => $order->id]);
+        $line = GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->create([
+            'source_request_line_id' => $requested->id, 'line_type' => 'unit', 'lot' => null,
+            'units_per_pallet' => 0, 'pallets' => 0, 'requested_pallets' => 0, 'requested_units' => 150,
+            'loaded_pallets' => 0, 'loaded_peaks' => 0, 'loaded_partial_units' => 150, 'automatic_unit_allocation' => true,
+        ]);
+        $parts = app(StockRotation::class)->allocateUnits($dispatch, $line);
+        $this->assertSame([$oldest->id, $newest->id], array_column($parts, 'stock_pallet_id'));
+        $this->assertSame([100, 50], array_column($parts, 'loaded_partial_units'));
     }
 
     private function batch(Item $item, ?string $lot, string $received, int $pallets = 1, array $attributes = []): StockPallet

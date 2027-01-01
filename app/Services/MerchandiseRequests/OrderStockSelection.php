@@ -6,7 +6,6 @@ use App\Enums\MerchandiseManagementMode;
 use App\Enums\StockRotationPolicy;
 use App\Models\Client;
 use App\Models\Item;
-use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Services\Search\SearchTerm;
 use App\Services\Stock\StockRotationInventory;
@@ -46,6 +45,7 @@ final class OrderStockSelection
                     'id' => $batch->id,
                     'lot' => $batch->lot,
                     'received_on' => $batch->received_at?->format('d/m/Y'),
+                    'registered_at' => ($receipt?->stock_applied_at ?? $receipt?->confirmed_at ?? $batch->imported_at)?->format('d/m/Y H:i'),
                     'units' => $candidate['units'],
                     'pallets' => $candidate['pallets'],
                     'peaks' => (object) $candidate['peaks'],
@@ -55,7 +55,6 @@ final class OrderStockSelection
                     ] : []),
                     ...(! $isClient ? [
                         'receipt' => $receipt?->receipt_number ?? ($batch->stock_import_id ? 'Importación #'.$batch->stock_import_id : null),
-                        'registered_at' => ($receipt?->stock_applied_at ?? $receipt?->confirmed_at ?? $batch->imported_at)?->format('d/m/Y H:i'),
                     ] : []),
                 ];
             })->values();
@@ -126,7 +125,7 @@ final class OrderStockSelection
             foreach ($candidates as $batchId) {
                 $available = $stock[$batchId] ?? null;
                 if ($available === null || (int) $available['batch']->item_id !== (int) $item->id
-                    || ($lot !== null && mb_strtoupper($available['batch']->lot) !== mb_strtoupper($lot))) {
+                    || ($lot !== null && $available['batch']->lot !== $lot)) {
                     continue;
                 }
 
@@ -237,6 +236,7 @@ final class OrderStockSelection
                 'order_demand' => true,
                 'box_name' => is_string($row['box_name'] ?? null) ? $row['box_name'] : null,
                 'box_factor' => is_numeric($row['box_factor'] ?? null) ? (int) $row['box_factor'] : null,
+                'units_per_box' => is_numeric($row['box_factor'] ?? null) ? (int) $row['box_factor'] : null,
                 'selected_quantity' => (int) $row['quantity'],
                 'required_units' => is_numeric($row['required_units'] ?? null) ? (int) $row['required_units'] : null,
                 'destination_location' => is_string($row['destination_location'] ?? null) ? $row['destination_location'] : null,
@@ -285,22 +285,7 @@ final class OrderStockSelection
             return [];
         }
 
-        $warehouse = fn (Builder $query) => $query->where('active', true)
-            ->where(fn (Builder $owners) => $owners->whereNull('client_id')->orWhere('client_id', $clientId));
-        $batches = StockPallet::query()->where('client_id', $clientId)->whereIn('item_id', $itemIds)
-            ->where(fn (Builder $query) => $query
-                ->whereHas('location', fn (Builder $location) => $location->catalog()->where('active', true)
-                    ->whereHas('warehouse', $warehouse))
-                ->orWhere(fn (Builder $unlocated) => $unlocated->whereNull('location_id')
-                    ->where(fn (Builder $site) => $site->whereNull('unlocated_warehouse_id')
-                        ->orWhereHas('unlocatedWarehouse', $warehouse))))
-            ->whereNotExists(fn ($pending) => $pending->selectRaw('1')->from('pilot_guided_moves')
-                ->whereColumn('pilot_guided_moves.stock_pallet_id', 'stock_pallets.id')
-                ->whereNotNull('waiting_location_id')->whereNull('inventory_movement_id'))
-            ->where('active', true)->where('status', StockPallet::STATUS_AVAILABLE)
-            ->where('stock_category', '!=', StockPallet::CATEGORY_MISC)
-            ->where(fn (Builder $query) => $query->whereNull('blocked_reason')
-                ->orWhere('blocked_reason', 'not like', ReceiptQuarantineCase::BATCH_MARKER.'%'))
+        $batches = StockPallet::query()->eligibleOrderStock($clientId)->whereIn('item_id', $itemIds)
             ->with('item')
             ->when($display, fn (Builder $query) => $query->with(['location.warehouse', 'unlocatedWarehouse', 'goodsReceipt']))
             ->orderByRaw('CASE WHEN received_at IS NULL THEN 1 ELSE 0 END')->orderBy('received_at')->orderBy('id')->get();

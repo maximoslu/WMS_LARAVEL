@@ -476,6 +476,27 @@ class StockPallet extends Model
             });
     }
 
+    public function scopeEligibleOrderStock(Builder $query, int $clientId): Builder
+    {
+        $warehouse = fn (Builder $query) => $query->where('active', true)
+            ->where(fn (Builder $owners) => $owners->whereNull('client_id')->orWhere('client_id', $clientId));
+
+        return $query->where('stock_pallets.client_id', $clientId)
+            ->where(fn (Builder $query) => $query
+                ->whereHas('location', fn (Builder $location) => $location->catalog()->where('active', true)
+                    ->whereHas('warehouse', $warehouse))
+                ->orWhere(fn (Builder $unlocated) => $unlocated->whereNull('location_id')
+                    ->where(fn (Builder $site) => $site->whereNull('unlocated_warehouse_id')
+                        ->orWhereHas('unlocatedWarehouse', $warehouse))))
+            ->whereNotExists(fn ($pending) => $pending->selectRaw('1')->from('pilot_guided_moves')
+                ->whereColumn('pilot_guided_moves.stock_pallet_id', 'stock_pallets.id')
+                ->whereNotNull('waiting_location_id')->whereNull('inventory_movement_id'))
+            ->where('active', true)->where('status', self::STATUS_AVAILABLE)
+            ->where('stock_category', '!=', self::CATEGORY_MISC)
+            ->where(fn (Builder $query) => $query->whereNull('blocked_reason')
+                ->orWhere('blocked_reason', 'not like', ReceiptQuarantineCase::BATCH_MARKER.'%'));
+    }
+
     public function scopeWithLocation(Builder $query): Builder
     {
         return $query->whereNotNull('location_id');
