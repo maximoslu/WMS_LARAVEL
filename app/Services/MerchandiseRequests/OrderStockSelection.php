@@ -262,8 +262,7 @@ final class OrderStockSelection
                 continue;
             }
             $item = $items->get((int) $row['item_id']);
-            $aliases = $item === null ? null : $aliasesBySku->get($this->skuKey($item));
-            if ($item === null || $aliases === null) {
+            if ($item === null) {
                 continue;
             }
 
@@ -338,7 +337,7 @@ final class OrderStockSelection
         }
 
         $batches = StockPallet::query()->eligibleOrderStock($clientId)->whereIn('item_id', $itemIds)
-            ->with('item')
+            ->with('item.client')
             ->when($display, fn (Builder $query) => $query->with(['location.warehouse', 'unlocatedWarehouse', 'goodsReceipt']))
             ->orderByRaw('CASE WHEN received_at IS NULL THEN 1 ELSE 0 END')->orderBy('received_at')->orderBy('id')->get();
 

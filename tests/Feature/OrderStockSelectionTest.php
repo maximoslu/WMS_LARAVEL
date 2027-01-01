@@ -95,6 +95,7 @@ class OrderStockSelectionTest extends TestCase
         $tooMany['lines']['pedido']['quantity'] = 4;
         $this->actingAs($portal)->post(route('merchandise-requests.store'), $tooMany)
             ->assertSessionHasErrors('lines.pedido.quantity');
+        $this->get(route('merchandise-requests.create'))->assertOk()->assertSee('"stock_lot":"NO LOTE"', false);
         $this->post(route('merchandise-requests.store'), $payload)->assertSessionHasNoErrors();
 
         $order = MerchandiseRequest::query()->where('requested_by', $portal->id)->sole();
