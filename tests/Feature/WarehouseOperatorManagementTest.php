@@ -33,7 +33,9 @@ class WarehouseOperatorManagementTest extends TestCase
         $payload = $this->operatorData('juan.garcia', $global) + [
             'warehouse_clients' => [$global->id => [$client->id], $otherWarehouse->id => [$outside->id]],
         ];
-        $this->actingAs($admin)->post(route('operators.store'), $payload)->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get(route('operators.create'))->assertOk()
+            ->assertSee('Correo electrónico (opcional)')->assertSee('Operario de almacén');
+        $this->post(route('operators.store'), $payload)->assertSessionHasNoErrors();
         $juan = User::query()->where('username', 'juan.garcia')->sole();
         $this->assertNull($juan->email);
         $this->assertTrue($juan->isWarehouseOperator());
@@ -70,6 +72,8 @@ class WarehouseOperatorManagementTest extends TestCase
         ]);
         $this->get(route('operators.index'))->assertOk()->assertSee('Juan García Actualizado')->assertSee('pedro.lopez');
         $this->get(route('users.edit', $juan))->assertRedirect(route('operators.edit', $juan));
+        $this->get(route('operators.edit', $juan))->assertOk()->assertSee('Juan García Actualizado')
+            ->assertSee('Restablecer contraseña')->assertDontSee($payload['password']);
     }
 
     public function test_inactivation_and_reset_rotate_sessions_and_preserve_actor_and_history(): void

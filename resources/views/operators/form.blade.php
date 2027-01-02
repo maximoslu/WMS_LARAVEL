@@ -1,6 +1,8 @@
 @extends('layouts.dashboard')
 
-@php($title = $operator ? 'Editar operario' : 'Crear operario')
+@php
+    $title = $operator ? 'Editar operario' : 'Crear operario';
+@endphp
 @section('title', $title.' | MAXIMO WMS')
 @section('topbar_title', $title)
 
@@ -78,7 +80,9 @@
                         <p class="helper-text">En las naves compartidas, selecciona también los clientes cuya mercancía podrá gestionar.</p>
                         <div class="item-form-grid form-grid">
                             @foreach ($warehouses as $warehouse)
-                                @php($clientSelection = array_map('intval', (array) ($selectedClients[$warehouse->id] ?? [])))
+                                @php
+                                    $clientSelection = array_map('intval', (array) ($selectedClients[$warehouse->id] ?? []));
+                                @endphp
                                 <div class="surface-card compact-card">
                                     <label class="wms-check">
                                         <input type="checkbox" name="warehouse_ids[]" value="{{ $warehouse->id }}" @checked(in_array($warehouse->id, $selectedWarehouses, true))>
