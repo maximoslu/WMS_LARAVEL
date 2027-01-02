@@ -14,6 +14,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -95,7 +96,7 @@ class WarehouseOperatorController extends Controller
         DB::transaction(function () use ($operator, $data): void {
             $locked = $this->lockOperator($operator);
             $locked->forceFill([
-                'password' => $data['password'],
+                'password' => Hash::make($data['password']),
                 'must_change_password' => $data['must_change_password'],
             ]);
             $locked->rotateOperatorSessions();
@@ -126,7 +127,7 @@ class WarehouseOperatorController extends Controller
                     $managed->forceFill([
                         'role_id' => Role::query()->where('slug', Role::ALMACEN)->firstOrFail()->id,
                         'active' => $data['active'],
-                        'password' => $data['password'],
+                        'password' => Hash::make($data['password']),
                         'must_change_password' => $data['must_change_password'],
                     ])->save();
                 }
