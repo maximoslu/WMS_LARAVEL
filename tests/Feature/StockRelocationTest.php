@@ -650,9 +650,14 @@ class StockRelocationTest extends TestCase
             ->assertOk()
             ->assertSee('Ubicacion actual: '.$source->loadMissing('warehouse')->fullDisplayLabel())
             ->assertSee('Ubicacion actual: '.$secondLocation->loadMissing('warehouse')->fullDisplayLabel())
-            ->assertSee('Partida #')
-            ->assertSee('value="'.$canonicalDestination->id.'"', false)
-            ->assertDontSee('value="'.$duplicateDestinationId.'"', false);
+            ->assertSee('Partida #');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $destinationOptions = (new \DOMXPath($document))->query('//option[@data-location-key]');
+        $destinationIds = array_map(fn (\DOMElement $option): string => $option->getAttribute('value'), iterator_to_array($destinationOptions));
+        $this->assertContains((string) $canonicalDestination->id, $destinationIds);
+        $this->assertNotContains((string) $duplicateDestinationId, $destinationIds);
 
         $this->assertSame(3, substr_count($response->getContent(), 'NAVE DE REUBICACION FICTICIA - Calle 11'));
     }
