@@ -55,15 +55,15 @@ final class OperatorActivity
         return DB::query()->fromSub($audit->unionAll($movement), 'activity')
             ->when($clientScope !== null, fn (Builder $query) => $query->where('client_id', $clientScope))
             ->when(isset($filters['worker_id']), fn (Builder $query) => $query->where(fn (Builder $worker) => $worker
-                ->where('actor_id', $filters['worker_id'])->orWhere('managed_user_id', $filters['worker_id'])))
-            ->when(isset($filters['client_id']), fn (Builder $query) => $query->where('client_id', $filters['client_id']))
+                ->where('actor_id', (int) $filters['worker_id'])->orWhere('managed_user_id', (int) $filters['worker_id'])))
+            ->when(isset($filters['client_id']), fn (Builder $query) => $query->where('client_id', (int) $filters['client_id']))
             ->when(isset($filters['category']), fn (Builder $query) => $query->where('category', $filters['category']))
             ->when(isset($filters['warehouse_id']), fn (Builder $query) => $query->where(function (Builder $site) use ($filters): void {
-                $id = $filters['warehouse_id'];
+                $id = (int) $filters['warehouse_id'];
                 $site->where('warehouse_id', $id)->orWhere('origin_warehouse_id', $id)
                     ->orWhereExists(fn (Builder $audit) => $audit->selectRaw('1')->from('audit_logs as context_log')
                         ->where('activity.record_source', 'audit')->whereColumn('context_log.id', 'activity.id')
-                        ->whereJsonContains('context_log.metadata->warehouse_ids', (int) $id))
+                        ->whereJsonContains('context_log.metadata->warehouse_ids', $id))
                     ->orWhereExists(fn (Builder $move) => $move->selectRaw('1')->from('inventory_movements as evidence')
                         ->whereColumn('evidence.correlation_id', 'activity.correlation_id')
                         ->whereColumn('evidence.client_id', 'activity.client_id')
@@ -92,7 +92,7 @@ final class OperatorActivity
             ->selectRaw("COALESCE(SUM(CASE WHEN category = 'relocation' THEN pallets ELSE 0 END), 0) as pallets")
             ->selectRaw("COUNT(DISTINCT CASE WHEN category = 'picking' THEN line_id END) as picked_lines")
             ->selectRaw("COUNT(DISTINCT CASE WHEN category IN ('picking', 'dispatch') THEN order_id END) as orders")
-            ->selectRaw("COUNT(DISTINCT CASE WHEN category = 'inventory' AND event_code IN ('stock_inventory_completed', 'stock_count_completed') THEN entity_id END) as inventories")
+            ->selectRaw("COUNT(DISTINCT CASE WHEN event_code IN ('stock_inventory_location_checked', 'stock_inventory_location_rechecked', 'stock_inventory_difference_reported', 'stock_inventory_completed', 'stock_count_read', 'stock_count_completed') THEN entity_id END) as inventories")
             ->selectRaw("SUM(CASE WHEN category = 'incident' THEN 1 ELSE 0 END) as incidents")
             ->groupBy('actor_id')->orderBy('actor_id')->get();
     }

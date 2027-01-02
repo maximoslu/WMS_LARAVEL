@@ -57,7 +57,7 @@
             <p>Las entradas y los pedidos se cuentan una vez por trabajador. Las asignaciones se consultan en el historial.</p>
             <div class="data-table-wrap ops-table-scroll">
                 <table class="data-table table-compact" aria-label="Resumen del periodo">
-                    <thead><tr><th>Trabajador</th><th>Entradas gestionadas</th><th>Palés completos reubicados</th><th>Líneas preparadas</th><th>Pedidos atendidos</th><th>Inventarios finalizados</th><th>Incidencias</th></tr></thead>
+                    <thead><tr><th>Trabajador</th><th>Entradas gestionadas</th><th>Palés completos reubicados</th><th>Líneas preparadas</th><th>Pedidos atendidos</th><th>Inventarios con intervención</th><th>Incidencias</th></tr></thead>
                     <tbody>
                     @foreach ($summary as $worker)
                         <tr>
