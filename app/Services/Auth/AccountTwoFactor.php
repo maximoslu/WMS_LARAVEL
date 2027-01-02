@@ -17,7 +17,7 @@ final class AccountTwoFactor
 
     public function enrollmentUri(User $actor, #[\SensitiveParameter] string $secret): string
     {
-        return $this->totp->getQRCodeUrl('MAXIMO WMS', $actor->email, $secret);
+        return $this->totp->getQRCodeUrl('MAXIMO WMS', $actor->username ?? $actor->email, $secret);
     }
 
     public function enrollmentStep(#[\SensitiveParameter] string $secret, #[\SensitiveParameter] string $code): int|false

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureOperatorSession;
 use App\Models\User;
 use App\Services\Activity\UserActivityService;
 use App\Services\Auth\AccountTwoFactor;
@@ -123,6 +124,8 @@ final class AccountTwoFactorController extends Controller
             $actor = User::query()->lockForUpdate()->find($pending['user']);
             abort_unless($actor?->active && $actor->two_factor_secret !== null
                 && $actor->two_factor_version === $pending['version'], 403);
+            abort_if($actor->isWarehouseOperator()
+                && $actor->operator_session_version !== ($pending[EnsureOperatorSession::VERSION] ?? null), 403);
             if (! $factor->consume($actor, $data['code'])) {
                 throw ValidationException::withMessages(['code' => 'El código no es válido o ya se usó.']);
             }
@@ -134,6 +137,13 @@ final class AccountTwoFactorController extends Controller
         $request->session()->regenerate();
         $request->session()->put('two_factor_version', $actor->two_factor_version);
         $activity->startSession($request, $actor);
+        if ($actor->isWarehouseOperator()) {
+            $request->session()->put(EnsureOperatorSession::VERSION, $actor->operator_session_version);
+
+            return $actor->must_change_password
+                ? to_route('operator.password.edit')
+                : redirect()->intended(route('stock.index'));
+        }
 
         return redirect()->intended(route('dashboard'));
     }

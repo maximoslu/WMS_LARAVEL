@@ -8,10 +8,12 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
@@ -44,6 +46,7 @@ class User extends Authenticatable
         'remember_token',
         'two_factor_secret',
         'two_factor_recovery_hashes',
+        'operator_session_version',
     ];
 
     /**
@@ -64,6 +67,8 @@ class User extends Authenticatable
             'two_factor_recovery_hashes' => 'array',
             'two_factor_last_step' => 'integer',
             'two_factor_version' => 'integer',
+            'must_change_password' => 'boolean',
+            'operator_session_version' => 'integer',
         ];
     }
 
@@ -75,6 +80,24 @@ class User extends Authenticatable
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    public function operatorWarehouses(): BelongsToMany
+    {
+        return $this->belongsToMany(Warehouse::class, 'warehouse_operator', 'user_id', 'warehouse_id');
+    }
+
+    public function isWarehouseOperator(): bool
+    {
+        return $this->username !== null && $this->hasRole(Role::ALMACEN);
+    }
+
+    public function rotateOperatorSessions(): void
+    {
+        $this->forceFill([
+            'operator_session_version' => $this->operator_session_version + 1,
+            'remember_token' => Str::random(60),
+        ]);
     }
 
     public function createdGoodsReceipts(): HasMany
@@ -182,6 +205,10 @@ class User extends Authenticatable
 
     public function sendPasswordResetNotification($token): void
     {
+        if ($this->username !== null || $this->email === null) {
+            return;
+        }
+
         $resetUrl = route('password.reset', [
             'token' => (string) $token,
             'email' => $this->getEmailForPasswordReset(),

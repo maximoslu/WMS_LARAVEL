@@ -56,30 +56,39 @@ final class PdaIdentity
         $hash = $this->cookieHash($request, self::SESSION_COOKIE);
         abort_if($hash === null, 401, 'Identifícate en el terminal.');
 
-        // Lock order shared with authentication: device, PIN, session.
+        // Lock the device before reading the session and its associated identity.
         $device = $this->device($request, $lock);
         abort_unless($device, 403, 'El dispositivo ya no está habilitado.');
         $session = PdaSession::query()->where('session_hash', $hash)->where('pda_device_id', $device->id)->first();
         abort_unless($session, 403, 'La sesión no pertenece a este dispositivo.');
-        $pin = PdaPin::query()->when($lock, fn (Builder $query) => $query->lockForUpdate())->find($session->pda_pin_id);
+        $pin = $session->pda_pin_id === null ? null
+            : PdaPin::query()->when($lock, fn (Builder $query) => $query->lockForUpdate())->find($session->pda_pin_id);
         if ($lock) {
             $session = PdaSession::query()->lockForUpdate()->findOrFail($session->id);
         }
 
-        abort_unless($session->revoked_at === null && $pin && $pin->revoked_at === null
-            && $pin->generation === $session->pin_generation
-            && $session->browser_session_hash === $this->browserHash($request), 403, 'La sesión del terminal ya no está autorizada.');
+        abort_unless($session->revoked_at === null && $session->browser_session_hash === $this->browserHash($request),
+            403, 'La sesión del terminal ya no está autorizada.');
         abort_unless($session->expires_at->isFuture(), 401, 'La sesión del terminal ha caducado.');
-        $user = User::query()->with('role')->find($pin->user_id);
-        abort_unless($user && $this->eligible($user, $device) && (int) $pin->client_id === (int) $device->client_id
-            && (int) $pin->warehouse_id === (int) $device->warehouse_id, 403, 'El operario no tiene habilitación para este terminal.');
+        if ($session->user_id !== null) {
+            $user = User::query()->with('role')->when($lock, fn (Builder $query) => $query->lockForUpdate())->find($session->user_id);
+            abort_unless($user?->isWarehouseOperator() && ! $user->must_change_password && $user->two_factor_secret === null
+                && $user->operator_session_version === $session->operator_session_version, 403, 'La sesión del terminal ya no está autorizada.');
+        } else {
+            abort_unless($pin && $pin->revoked_at === null && $pin->generation === $session->pin_generation,
+                403, 'La sesión del terminal ya no está autorizada.');
+            $user = User::query()->with('role')->find($pin->user_id);
+            abort_unless($user && $user->username === null && (int) $pin->client_id === (int) $device->client_id
+                && (int) $pin->warehouse_id === (int) $device->warehouse_id, 403, 'El operario no tiene habilitación para este terminal.');
+        }
+        abort_unless($this->eligible($user, $device), 403, 'El operario no tiene habilitación para este terminal.');
 
         return ['user' => $user, 'client_id' => (int) $device->client_id, 'warehouse_id' => (int) $device->warehouse_id, 'session_hash' => $hash, 'device' => $device];
     }
 
-    public function login(Request $request, string $email, string $pinValue): array
+    public function login(Request $request, string $identifier, #[\SensitiveParameter] string $credential, bool $byPassword = false): array
     {
-        return DB::transaction(function () use ($request, $email, $pinValue): array {
+        return DB::transaction(function () use ($request, $identifier, $credential, $byPassword): array {
             $device = $this->device($request, lock: true);
             abort_unless($device && $this->access->compatibleWarehouse((int) $device->client_id, (int) $device->warehouse_id),
                 403, 'Este dispositivo necesita una habilitación de Administración.');
@@ -88,8 +97,8 @@ final class PdaIdentity
                 return ['retry_after' => max(1, (int) ceil($now->diffInSeconds($device->attempts_expires_at)))];
             }
 
-            $email = mb_strtolower(trim($email));
-            $accountKey = hash('sha256', $email);
+            $identifier = mb_strtolower(trim($identifier));
+            $accountKey = hash('sha256', $identifier);
             $attempts = DB::table('pda_pin_attempts');
             $attempts->insertOrIgnore(['account_hash' => $accountKey, 'expires_at' => $now->copy()->addMinutes(self::ATTEMPT_MINUTES)]);
             $account = $attempts->where('account_hash', $accountKey)->lockForUpdate()->first();
@@ -98,12 +107,18 @@ final class PdaIdentity
                 return ['retry_after' => max(1, (int) ceil($now->diffInSeconds($accountExpires)))];
             }
 
-            $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->with('role')->first();
-            $pin = $user ? PdaPin::query()->where('user_id', $user->id)
+            $user = User::query()->with('role')
+                ->when($byPassword, fn (Builder $query) => $query->where('username', $identifier)->lockForUpdate(),
+                    fn (Builder $query) => $query->whereRaw('LOWER(email) = ?', [$identifier])->whereNull('username'))->first();
+            $pin = ! $byPassword && $user ? PdaPin::query()->where('user_id', $user->id)
                 ->where('client_id', $device->client_id)->where('warehouse_id', $device->warehouse_id)
                 ->whereNull('revoked_at')->lockForUpdate()->first() : null;
-            $matched = Hash::driver('bcrypt')->check($this->pinMaterial($pinValue), $pin?->pin_hash ?? self::DUMMY_HASH);
-            if (! $matched || ! $pin || ! $this->eligible($user, $device)) {
+            $matched = $byPassword
+                ? (strlen($credential) <= 72 && ($user
+                    ? Hash::check($credential, $user->password)
+                    : Hash::driver('bcrypt')->check($credential, self::DUMMY_HASH)))
+                : Hash::driver('bcrypt')->check($this->pinMaterial($credential), $pin?->pin_hash ?? self::DUMMY_HASH);
+            if (! $matched || ! $user || (! $byPassword && ! $pin) || ! $this->eligible($user, $device)) {
                 $windowEnd = $now->copy()->addMinutes(self::ATTEMPT_MINUTES);
                 $attempts->update([
                     'failed_attempts' => $accountExpires->isFuture() ? $account->failed_attempts + 1 : 1,
@@ -119,10 +134,15 @@ final class PdaIdentity
             }
 
             $attempts->delete();
+            if ($byPassword && ($user->must_change_password || $user->two_factor_secret !== null)) {
+                return ['web_only' => true];
+            }
             $this->revokeBrowserSession($request, $device);
             $secret = bin2hex(random_bytes(32));
             $session = PdaSession::query()->create([
-                'pda_device_id' => $device->id, 'pda_pin_id' => $pin->id, 'pin_generation' => $pin->generation,
+                'pda_device_id' => $device->id, 'pda_pin_id' => $pin?->id, 'pin_generation' => $pin?->generation ?? 0,
+                'user_id' => $byPassword ? $user->id : null,
+                'operator_session_version' => $byPassword ? $user->operator_session_version : null,
                 'session_hash' => hash('sha256', $secret), 'browser_session_hash' => $this->browserHash($request),
                 'expires_at' => $now->copy()->addMinutes(self::SESSION_MINUTES),
             ]);
@@ -151,6 +171,7 @@ final class PdaIdentity
         $credentials = PdaPin::query()->joinSub($scopes, 'allowed', fn (JoinClause $join) => $scopeJoin($join, 'pda_pins'))
             ->get(['pda_pins.user_id', 'pda_pins.client_id', 'pda_pins.warehouse_id', 'pda_pins.revoked_at']);
         $operators = User::query()->where('active', true)
+            ->whereNull('username')
             ->whereHas('role', fn (Builder $query) => $query->where('slug', Role::ALMACEN))
             ->whereExists(fn (Query $query) => $query->selectRaw('1')->from('operational_task_scopes as operator_scopes')
                 ->joinSub($scopes, 'allowed', fn (JoinClause $join) => $scopeJoin($join, 'operator_scopes'))
@@ -184,7 +205,7 @@ final class PdaIdentity
             $warehouseId = (int) $data['warehouse_id'];
             $actor = $this->administrator($actor, $clientId, $warehouseId);
             $operator = User::query()->with('role')->lockForUpdate()->find($data['user_id']);
-            if (! $operator?->hasRole(Role::ALMACEN)) {
+            if (! $operator?->hasRole(Role::ALMACEN) || $operator->username !== null) {
                 throw ValidationException::withMessages(['user_id' => 'El operario debe estar habilitado para el cliente y la nave.']);
             }
 
@@ -267,10 +288,8 @@ final class PdaIdentity
 
     private function revokeBrowserSession(Request $request, PdaDevice $device): void
     {
-        if ($hash = $this->cookieHash($request, self::SESSION_COOKIE)) {
-            PdaSession::query()->where('pda_device_id', $device->id)->where('session_hash', $hash)
-                ->where('browser_session_hash', $this->browserHash($request))->whereNull('revoked_at')->update(['revoked_at' => now()]);
-        }
+        PdaSession::query()->where('pda_device_id', $device->id)
+            ->where('browser_session_hash', $this->browserHash($request))->whereNull('revoked_at')->update(['revoked_at' => now()]);
     }
 
     private function cookieHash(Request $request, string $name): ?string

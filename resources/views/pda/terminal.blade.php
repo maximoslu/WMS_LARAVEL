@@ -26,14 +26,16 @@
 
         <section class="pda-card pda-login" data-pda-login-panel hidden>
             <div class="pda-heading"><span class="pda-eyebrow">Acceso al almacén</span><h1>Identifícate</h1></div>
-            <p class="pda-muted">Usa tu correo de operario y el PIN de esta nave.</p>
-            <form data-pda-login-form>
-                <label for="pda-email">Correo de operario</label>
-                <input id="pda-email" type="email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
-                <label for="pda-pin">PIN personal</label>
-                <input id="pda-pin" type="password" name="pin" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="current-password" required>
+            <p class="pda-muted">Usa tu usuario y contraseña. Si tienes acceso con correo, usa tu PIN personal.</p>
+            <form method="POST" action="{{ route('pda.login') }}" data-pda-login-form>
+                @csrf
+                <label for="pda-email">Usuario o correo electrónico</label>
+                <input id="pda-email" type="text" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+                <label for="pda-pin">Contraseña o PIN</label>
+                <input id="pda-pin" type="password" name="pin" autocomplete="current-password" required>
                 <button class="pda-button pda-button--primary" type="submit">Entrar</button>
             </form>
+            <p class="pda-help"><a href="{{ route('login') }}">Acceso web para cambiar la contraseña inicial</a></p>
             <p class="pda-help">Si este terminal aún no está registrado, avisa a Administración.</p>
         </section>
 

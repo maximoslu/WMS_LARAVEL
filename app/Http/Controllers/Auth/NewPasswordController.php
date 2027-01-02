@@ -35,7 +35,7 @@ class NewPasswordController extends Controller
         ]);
 
         $status = Password::reset(
-            $credentials,
+            [...$credentials, 'username' => null],
             function (User $user, string $password): void {
                 $user->forceFill([
                     'password' => $password,

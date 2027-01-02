@@ -734,8 +734,12 @@ function setupTerminal(root) {
         if (working) return;
         working = true;
         const form = event.currentTarget;
+        const identifier = form.elements.email.value.trim();
+        const credential = form.elements.pin.value;
         try {
-            await request(root.dataset.login, 'POST', Object.fromEntries(new FormData(form)));
+            await request(root.dataset.login, 'POST', identifier.includes('@')
+                ? { email: identifier, pin: credential }
+                : { username: identifier, password: credential });
             location.reload();
         } catch (error) {
             form.elements.pin.value = '';

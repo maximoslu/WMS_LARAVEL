@@ -7,6 +7,7 @@ use App\Http\Controllers\AuditController;
 use App\Http\Controllers\Auth\AccountTwoFactorController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\OperatorPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
@@ -518,6 +519,9 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('google-calendar.oauth.disconnect');
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+    Route::get('/operario/cambiar-contrasena', [OperatorPasswordController::class, 'edit'])->name('operator.password.edit');
+    Route::put('/operario/cambiar-contrasena', [OperatorPasswordController::class, 'update'])
+        ->middleware('throttle:10,1')->name('operator.password.update');
     Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/perfil/seguridad', [AccountTwoFactorController::class, 'settings'])->name('profile.security.index');
     Route::post('/perfil/seguridad/inscribir', [AccountTwoFactorController::class, 'start'])->middleware('throttle:6,1')->name('profile.security.start');

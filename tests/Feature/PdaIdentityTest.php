@@ -102,6 +102,48 @@ class PdaIdentityTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['user_id' => $this->operator->id, 'event' => 'pda_session_opened']);
     }
 
+    public function test_operators_use_username_and_password_on_a_registered_terminal_and_replace_the_previous_session(): void
+    {
+        $this->operator->forceFill(['username' => 'operario01', 'email' => null, 'password' => 'Contraseña inicial'])->save();
+        $this->operator->operatorWarehouses()->attach($this->warehouse->id);
+        $second = $this->user(Role::ALMACEN);
+        $second->forceFill(['username' => 'operario02', 'email' => null, 'password' => 'Contraseña distinta'])->save();
+        $second->operatorWarehouses()->attach($this->warehouse->id);
+        $this->enable($second, $this->warehouse);
+
+        $first = $this->connect()->postJson(route('pda.login'), ['username' => 'OPERARIO01', 'password' => 'Contraseña inicial'])
+            ->assertOk()->assertJsonPath('user.id', $this->operator->id)->assertJsonMissingPath('token')
+            ->getCookie(PdaIdentity::SESSION_COOKIE)->getValue();
+        $this->withCookie(PdaIdentity::SESSION_COOKIE, $first)->getJson('/terminal-pda/identity-test')
+            ->assertJsonPath('user_id', $this->operator->id);
+        $secondCookie = $this->postJson(route('pda.login'), ['username' => 'operario02', 'password' => 'Contraseña distinta'])
+            ->assertOk()->assertJsonPath('user.id', $second->id)->getCookie(PdaIdentity::SESSION_COOKIE)->getValue();
+        $this->withCookie(PdaIdentity::SESSION_COOKIE, $first)->getJson('/terminal-pda/identity-test')->assertForbidden();
+        $this->withCookie(PdaIdentity::SESSION_COOKIE, $secondCookie)->getJson('/terminal-pda/identity-test')
+            ->assertJsonPath('user_id', $second->id);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'pda_session_opened', 'user_id' => $second->id, 'user_name' => $second->name]);
+        $this->assertGuest();
+
+        $second->rotateOperatorSessions();
+        $second->save();
+        $this->getJson('/terminal-pda/identity-test')->assertForbidden();
+    }
+
+    public function test_pda_requires_an_active_operational_pair_and_completed_initial_password_change(): void
+    {
+        $this->operator->forceFill([
+            'username' => 'operario01', 'email' => null, 'password' => 'Contraseña inicial', 'must_change_password' => true,
+        ])->save();
+        $this->operator->operatorWarehouses()->attach($this->warehouse->id);
+        $credentials = ['username' => 'operario01', 'password' => 'Contraseña inicial'];
+        $this->connect()->postJson(route('pda.login'), $credentials)->assertStatus(428);
+        $this->assertDatabaseCount('pda_sessions', 0);
+
+        OperationalTaskScope::query()->where('user_id', $this->operator->id)->update(['enabled' => false]);
+        $this->postJson(route('pda.login'), $credentials)->assertUnprocessable();
+        $this->assertDatabaseCount('pda_sessions', 0);
+    }
+
     public function test_session_and_pin_are_bound_to_device_browser_and_warehouse(): void
     {
         $this->actingAs($this->admin)->postJson(route('pda.devices.store'), $this->scope($this->otherWarehouse) + ['label' => 'Fuera de ámbito'])

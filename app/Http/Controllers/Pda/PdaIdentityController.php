@@ -19,17 +19,31 @@ final class PdaIdentityController extends Controller
     public function login(Request $request): JsonResponse
     {
         abort_if($request->user() !== null, 409, 'Cierra la sesión web del WMS antes de identificarte en el terminal.');
-        $data = $this->validatePrivateInput($request, [
-            'email' => ['required', 'string', 'email', 'max:255'],
-            'pin' => ['required', 'string', 'regex:/\A[0-9]{6,12}\z/'],
-        ]);
-        $outcome = $this->identity->login($request, $data['email'], $data['pin']);
+        $byPassword = $request->has('username');
+        $data = $this->validatePrivateInput($request, $byPassword
+            ? [
+                'username' => ['required', 'string', 'max:64'],
+                'password' => ['required', 'string', 'max:72'],
+            ]
+            : [
+                'email' => ['required', 'string', 'email', 'max:255'],
+                'pin' => ['required', 'string', 'regex:/\A[0-9]{6,12}\z/'],
+            ]);
+        $outcome = $byPassword
+            ? $this->identity->login($request, $data['username'], $data['password'], byPassword: true)
+            : $this->identity->login($request, $data['email'], $data['pin']);
         if (isset($outcome['retry_after'])) {
             return response()->json(['message' => 'Demasiados intentos. Espera antes de volver a identificarte.'], 429)
                 ->header('Retry-After', (string) $outcome['retry_after'])->header('Cache-Control', 'private, no-store');
         }
         if (isset($outcome['invalid'])) {
-            throw ValidationException::withMessages(['pin' => 'No se ha podido identificar al operario en este dispositivo.']);
+            throw ValidationException::withMessages([
+                $byPassword ? 'username' : 'pin' => 'No se ha podido identificar al operario en este dispositivo.',
+            ]);
+        }
+        if (isset($outcome['web_only'])) {
+            return response()->json(['message' => 'Completa el acceso en el WMS web y cierra esa sesión antes de volver al terminal.'], 428)
+                ->header('Cache-Control', 'private, no-store');
         }
 
         return response()->json([
@@ -96,7 +110,7 @@ final class PdaIdentityController extends Controller
     private function validatePrivateInput(Request $request, array $rules): array
     {
         $input = $request->all();
-        $request->replace($request->except(['pin', 'pin_confirmation']));
+        $request->replace($request->except(['pin', 'pin_confirmation', 'password', 'password_confirmation']));
 
         return Validator::make($input, $rules)->validate();
     }

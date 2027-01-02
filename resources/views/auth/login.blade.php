@@ -19,16 +19,18 @@
         @csrf
 
         <label class="auth-field">
-            <span>Email de usuario</span>
+            <span>Usuario o correo electrónico</span>
             <input
                 class="auth-input"
-                type="email"
+                type="text"
                 name="email"
                 value="{{ old('email') }}"
-                autocomplete="email"
+                autocomplete="username"
+                autocapitalize="off"
+                spellcheck="false"
                 required
                 autofocus
-                placeholder="nombre@empresa.com"
+                placeholder="operario01 o nombre@empresa.com"
             >
         </label>
 

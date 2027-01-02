@@ -26,6 +26,7 @@ class PasswordResetLinkController extends Controller
         $email = Str::lower(trim((string) $request->input('email')));
         $user = User::query()
             ->whereRaw('LOWER(email) = ?', [$email])
+            ->whereNull('username')
             ->where('active', true)
             ->first();
 
