@@ -7923,6 +7923,23 @@ body.brand-body.app-shell-body .goods-receipt-workbench {
     bottom: calc(100% + 0.35rem);
 }
 
+.stock-filters [data-stock-item-filter] .auth-input {
+    min-width: 0;
+}
+
+.stock-filters [data-stock-item-filter] .ajax-autocomplete-control:has(button:not([hidden])) .auth-input {
+    padding-inline-end: 4rem;
+}
+
+.stock-filters [data-stock-item-filter] .ajax-autocomplete-clear {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0.25rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0.4rem;
+}
+
 .stock-item-results {
     position: fixed;
     z-index: 180;
