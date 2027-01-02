@@ -15,6 +15,7 @@ use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockBatchRelocationService;
 use App\Services\Stock\StockExportService;
 use App\Support\OperationalTable;
+use App\Support\OperatorAccess;
 use App\Support\Stock\StockOverviewBuilder;
 use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,6 +40,7 @@ class StockController extends Controller
     public function index(Request $request): View|StreamedResponse
     {
         $user = $request->user();
+        $operator = $user->isWarehouseOperator();
         $isClient = $user?->hasRole(Role::CLIENTE) === true;
 
         abort_if($isClient && $user->client_id === null, 403);
@@ -61,6 +63,7 @@ class StockController extends Controller
             'sort',
         ]);
         if ($request->query('export') === 'csv') {
+            abort_if($operator, 403);
             $headers = ['SKU', 'Descripción', 'Lote', 'Estado de partida', 'Unidades', 'Palés', 'Picos'];
 
             return OperationalTable::streamCsv(
@@ -96,9 +99,11 @@ class StockController extends Controller
             'summary' => $overview['summary'],
             'filters' => $overview['filters'],
             'clients' => $canFilterClients
-                ? Client::query()->orderBy('name')->get()
+                ? Client::query()->when($operator, fn (Builder $clients) => $clients->whereIn('id', OperatorAccess::clients($user)))
+                    ->orderBy('name')->get()
                 : collect(),
             'warehouses' => $isClient ? collect() : Warehouse::query()
+                ->when($operator, fn (Builder $warehouses) => $warehouses->whereIn('id', OperatorAccess::warehouses($user)))
                 ->when($exportClientId, fn (Builder $query, int $clientId) => $query->where(fn (Builder $scope) => $scope
                     ->where('client_id', $clientId)
                     ->orWhere(fn (Builder $shared) => $shared->whereNull('client_id')
@@ -107,12 +112,13 @@ class StockController extends Controller
                             ->orWhereHas('unlocatedStockPallets', fn (Builder $stock) => $stock->where('client_id', $clientId))))))
                 ->orderByDesc('active')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code', 'active']),
             'isClient' => $isClient,
+            'isOperator' => $operator,
             'availabilityFilters' => StockOverviewBuilder::CLIENT_AVAILABILITY_FILTERS,
             'canFilterClients' => $canFilterClients,
             'canAdjustStock' => $canAdjustStock,
             'canSeeStorageOccupancy' => $canSeeStorageOccupancy,
             'canSeeStockTotal' => $canSeeStockTotal,
-            'canExportStock' => $exportClientId !== null,
+            'canExportStock' => ! $operator && $exportClientId !== null,
             'exportClientId' => $exportClientId,
             'pageTitle' => $isClient ? 'STOCK' : 'Stock actual',
             'pageSubtitle' => $isClient

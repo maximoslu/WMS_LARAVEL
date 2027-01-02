@@ -8,6 +8,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\StockPallet;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
@@ -15,6 +16,7 @@ use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockBatchRelocationService;
 use App\Services\Stock\StockSerials;
+use App\Support\OperatorAccess;
 use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +37,8 @@ class StockRelocationController extends Controller
 
     public function create(Request $request): View
     {
+        $actor = $request->user();
+        $operator = $actor->isWarehouseOperator();
         $filters = [
             'client_id' => $request->integer('client_id') > 0 ? $request->integer('client_id') : null,
             'item_id' => $request->integer('item_id') > 0 ? $request->integer('item_id') : null,
@@ -45,21 +49,24 @@ class StockRelocationController extends Controller
         ];
 
         return view('stock.relocate', [
-            'clients' => $this->clientsWithStock(),
-            'items' => $filters['client_id'] !== null ? $this->itemsWithStock($filters['client_id']) : collect(),
+            'clients' => $this->clientsWithStock($actor),
+            'items' => $filters['client_id'] !== null ? $this->itemsWithStock($filters['client_id'], $actor) : collect(),
             'stockPallets' => $filters['client_id'] !== null && $filters['item_id'] !== null
-                ? $this->relocatableStock($filters['client_id'], $filters['item_id'])
+                ? $this->relocatableStock($filters['client_id'], $filters['item_id'], $actor)
                     ->when($filters['location_state'] === 'unlocated', fn (Builder $stock) => $stock->pendingPlacement())
                     ->when($filters['origin_warehouse_id'], fn (Builder $stock, int $warehouseId) => $stock->inWarehouse($warehouseId))
                     ->get()
                 : collect(),
             'originWarehouses' => $filters['client_id'] === null ? collect() : Warehouse::query()
+                ->when($operator, fn (Builder $warehouses) => $warehouses
+                    ->whereIn('id', OperatorAccess::pairs($actor)
+                        ->where('allowed_scope.client_id', $filters['client_id'])->select('allowed_scope.warehouse_id')))
                 ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $filters['client_id']))
                 ->where(fn (Builder $query) => $query
                     ->whereHas('locations.stockPallets', fn (Builder $stock) => $stock->where('client_id', $filters['client_id']))
                     ->orWhereHas('unlocatedStockPallets', fn (Builder $stock) => $stock->where('client_id', $filters['client_id'])))
                 ->orderBy('name')->get(['id', 'name', 'code']),
-            'locations' => $filters['client_id'] !== null ? $this->destinationLocations($filters['client_id']) : collect(),
+            'locations' => $filters['client_id'] !== null ? $this->destinationLocations($filters['client_id'], $actor) : collect(),
             'filters' => $filters,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
@@ -84,6 +91,7 @@ class StockRelocationController extends Controller
                 ->with('warehouse')
                 ->findOrFail($request->destinationLocationId());
             $stockPallet = $this->relocations->lockForRelocation($request->stockPalletId(), $destination);
+            OperatorAccess::authorizeStock($request->user(), $stockPallet, (int) $destination->warehouse_id);
             $correlationId = $this->audit->correlationId();
             $before = $this->movements->snapshot($stockPallet);
             $oldValues = [
@@ -181,7 +189,14 @@ class StockRelocationController extends Controller
                     ];
                 })
                 ->all();
-            $split = $this->relocations->splitFullPallets($request->stockPalletId(), $allocations, $request->user());
+            $split = $this->relocations->splitFullPallets($request->stockPalletId(), $allocations, $request->user(),
+                function (StockPallet $source) use ($request, $allocations): void {
+                    if ($request->user()->isWarehouseOperator()) {
+                        foreach ($allocations as $allocation) {
+                            OperatorAccess::authorizeStock($request->user(), $source, (int) $allocation['location']->warehouse_id);
+                        }
+                    }
+                });
             $correlationId = $this->audit->correlationId();
             $source = $split['source'];
 
@@ -304,33 +319,33 @@ class StockRelocationController extends Controller
     }
 
     /** @return Collection<int, Client> */
-    private function clientsWithStock(): Collection
+    private function clientsWithStock(User $actor): Collection
     {
         return Client::query()
             ->where('active', true)
-            ->whereHas('stockPallets', fn (Builder $query) => $this->relocatableScope($query))
+            ->whereHas('stockPallets', fn (Builder $query) => $this->relocatableScope($query, $actor))
             ->orderBy('name')
             ->get();
     }
 
     /** @return Collection<int, Item> */
-    private function itemsWithStock(int $clientId): Collection
+    private function itemsWithStock(int $clientId, User $actor): Collection
     {
         return Item::query()
             ->where('client_id', $clientId)
-            ->whereHas('stockPallets', fn (Builder $query) => $this->relocatableScope($query))
+            ->whereHas('stockPallets', fn (Builder $query) => $this->relocatableScope($query, $actor))
             ->orderBy('sku')
             ->get();
     }
 
-    private function relocatableStock(int $clientId, int $itemId): Builder
+    private function relocatableStock(int $clientId, int $itemId, User $actor): Builder
     {
         $query = StockPallet::query()
             ->with(['item', 'client', 'location.warehouse', 'unlocatedWarehouse'])
             ->where('client_id', $clientId)
             ->where('item_id', $itemId);
 
-        $this->relocatableScope($query);
+        $this->relocatableScope($query, $actor);
 
         return $query
             ->orderBy('lot')
@@ -339,13 +354,23 @@ class StockRelocationController extends Controller
     }
 
     /** @return Collection<int, Location> */
-    private function destinationLocations(int $clientId): Collection
+    private function destinationLocations(int $clientId, User $actor): Collection
     {
-        return $this->locations->compatibleLocationOptionsForClient($clientId);
+        $locations = $this->locations->compatibleLocationOptionsForClient($clientId);
+        if ($actor->isWarehouseOperator()) {
+            $allowed = OperatorAccess::pairs($actor)->where('allowed_scope.client_id', $clientId)->pluck('allowed_scope.warehouse_id');
+            $locations = $locations->whereIn('warehouse_id', $allowed)->values();
+        }
+
+        return $locations;
     }
 
-    private function relocatableScope(Builder $query): void
+    private function relocatableScope(Builder $query, User $actor): void
     {
+        if ($actor->isWarehouseOperator()) {
+            OperatorAccess::stock($query, $actor);
+        }
+
         $query
             ->where('active', true)
             ->where(function (Builder $scope): void {

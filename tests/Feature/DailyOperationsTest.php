@@ -32,12 +32,12 @@ class DailyOperationsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_superadmin_administracion_and_almacen_can_access_daily_operations(): void
+    public function test_only_superadmin_and_administracion_can_access_daily_operations(): void
     {
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create();
 
-        foreach ([Role::SUPERADMIN, Role::ADMINISTRACION, Role::ALMACEN] as $roleSlug) {
+        foreach ([Role::SUPERADMIN, Role::ADMINISTRACION] as $roleSlug) {
             $user = $this->makeUserWithRole($roleSlug);
 
             $this->actingAs($user)
@@ -47,21 +47,21 @@ class DailyOperationsTest extends TestCase
         }
     }
 
-    public function test_cliente_cannot_access_daily_operations(): void
+    public function test_clientes_and_almacen_cannot_read_or_modify_daily_operations(): void
     {
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create();
-        $user = $this->makeUserWithRole(Role::CLIENTE);
-
-        $this->actingAs($user)
-            ->get(route('daily-operations.index', ['client_id' => $client->id]))
-            ->assertForbidden();
+        foreach ([Role::CLIENTE, Role::ALMACEN] as $roleSlug) {
+            $this->actingAs($this->makeUserWithRole($roleSlug))
+                ->get(route('daily-operations.index', ['client_id' => $client->id]))->assertForbidden();
+            $this->postJson(route('daily-operations.recalculate'), ['client_id' => $client->id])->assertForbidden();
+        }
     }
 
     public function test_can_create_day_summary_and_operation_line(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
 
         $this->actingAs($user)
@@ -221,7 +221,7 @@ class DailyOperationsTest extends TestCase
     public function test_manual_gestion_camion_does_not_generate_another_truck_management(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
 
         $this->actingAs($user)
@@ -247,7 +247,7 @@ class DailyOperationsTest extends TestCase
     public function test_almacenaje_and_truck_management_do_not_count_as_pallet_movement(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
 
         $this->actingAs($user)
@@ -277,7 +277,7 @@ class DailyOperationsTest extends TestCase
     public function test_updating_manual_line_does_not_duplicate_associated_lines(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
 
         $this->actingAs($user)
@@ -330,7 +330,7 @@ class DailyOperationsTest extends TestCase
     public function test_deleting_parent_line_removes_associated_automatic_lines(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
 
         $this->actingAs($user)
@@ -360,7 +360,7 @@ class DailyOperationsTest extends TestCase
     public function test_daily_totals_follow_operational_billing_rules(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'Friesland']);
         $otherClient = Client::factory()->create(['name' => 'Edelvives']);
 
@@ -437,7 +437,7 @@ class DailyOperationsTest extends TestCase
     public function test_stock_fisico_para_ocupacion_y_facturacion_incluye_las_cuatro_categorias_y_export_oficial_solo_dos(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'Friesland']);
 
         $this->createStockPallet($client, 10, StockPallet::STATUS_AVAILABLE, null, StockPallet::CATEGORY_IN_USE);
@@ -469,7 +469,7 @@ class DailyOperationsTest extends TestCase
     public function test_stock_base_counts_full_pallets_and_picos_for_edelvives_billing(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'EDELVIVES']);
         $item = Item::factory()->create([
             'client_id' => $client->id,
@@ -513,7 +513,7 @@ class DailyOperationsTest extends TestCase
     public function test_historical_recalculation_preserves_validated_opening_snapshot(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'EDELVIVES', 'code' => 'EDELVIVES']);
         $item = Item::factory()->create(['client_id' => $client->id, 'units_per_pallet' => 1]);
 
@@ -581,7 +581,7 @@ class DailyOperationsTest extends TestCase
     public function test_historical_recalculate_rebuilds_contaminated_opening_from_prior_trusted_anchor(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'EDELVIVES', 'code' => 'EDELVIVES']);
         $item = Item::factory()->create(['client_id' => $client->id, 'units_per_pallet' => 1]);
         $this->createHistoricalAnchor($client, '2026-08-23', 1124, $user);
@@ -630,7 +630,7 @@ class DailyOperationsTest extends TestCase
     public function test_historical_recalculate_without_trusted_anchor_returns_controlled_error(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
 
         $this->actingAs($user)
@@ -744,7 +744,7 @@ class DailyOperationsTest extends TestCase
     public function test_recalculate_reconstructs_opening_stock_when_same_day_dispatch_already_reduced_current_stock(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'EDELVIVES']);
         $item = Item::factory()->create([
             'client_id' => $client->id,
@@ -801,7 +801,7 @@ class DailyOperationsTest extends TestCase
 
         try {
             $this->seed(RoleSeeder::class);
-            $user = $this->makeUserWithRole(Role::ALMACEN);
+            $user = $this->makeUserWithRole(Role::ADMINISTRACION);
             $client = Client::factory()->create([
                 'name' => 'EDELVIVES',
                 'code' => 'EDELVIVES',
@@ -958,7 +958,7 @@ class DailyOperationsTest extends TestCase
     public function test_recalculate_uses_logistic_units_for_storage_movements_and_tomorrow_base(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'EDELVIVES']);
         $supplier = Supplier::factory()->create([
             'client_id' => $client->id,
@@ -1067,7 +1067,7 @@ class DailyOperationsTest extends TestCase
     public function test_edelvives_daily_operations_reconcile_closed_july_29_case(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create([
             'name' => 'EDELVIVES',
             'code' => 'EDELVIVES',
@@ -1158,7 +1158,7 @@ class DailyOperationsTest extends TestCase
     public function test_recalculate_does_not_drop_receipt_lines_without_individual_stock_movement(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create([
             'name' => 'EDELVIVES',
             'code' => 'EDELVIVES',
@@ -1313,7 +1313,7 @@ class DailyOperationsTest extends TestCase
     public function test_recalculate_counts_trips_only_for_receipts_and_dispatches_marked_as_own_truck(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
         $supplier = Supplier::factory()->create(['client_id' => $client->id]);
         $item = Item::factory()->create(['client_id' => $client->id, 'units_per_pallet' => 100]);
@@ -1382,7 +1382,7 @@ class DailyOperationsTest extends TestCase
     public function test_recalculate_builds_automatic_lines_and_preserves_manual_lines_without_duplicates(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'Friesland']);
         $supplier = Supplier::factory()->create([
             'client_id' => $client->id,
@@ -1560,7 +1560,7 @@ class DailyOperationsTest extends TestCase
     private function assertManualOperationAssociations(string $section, int $pallets, bool $expectsManagement, bool $expectsTrip): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create();
 
         $this->actingAs($user)
@@ -1691,7 +1691,7 @@ class DailyOperationsTest extends TestCase
     public function test_recalculate_counts_multiple_dispatches_for_same_request_as_independent_trucks(): void
     {
         $this->seed(RoleSeeder::class);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'Friesland']);
         $item = Item::factory()->create([
             'client_id' => $client->id,

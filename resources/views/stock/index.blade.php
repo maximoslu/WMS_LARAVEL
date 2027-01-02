@@ -23,7 +23,7 @@
             </div>
 
             <div class="ops-page-actions page-actions-compact action-buttons ops-toolbar-links">
-                @if ($canFilterClients)
+                @if ($canFilterClients && ! $isOperator)
                     <a href="{{ route('warehouse-visual.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Almacén visual</a>
                     <a href="{{ route('traceability.alerts.index', ['client_id' => $exportClientId]) }}" class="button-secondary compact-button btn-compact wms-action-secondary">Alertas de stock</a>
                 @endif
@@ -33,11 +33,13 @@
                 @if ($canAdjustStock)
                     <a href="{{ route('stock.adjustments.create', $exportClientId ? ['client_id' => $exportClientId] : []) }}" class="button-primary compact-button btn-compact wms-action-primary">Regularizar</a>
                 @endif
-                <a href="{{ route('items.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Articulos</a>
-                @can('manage-warehouse-structures')
+                @unless($isOperator)
+                    <a href="{{ route('items.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Articulos</a>
+                    <a href="{{ route('labels.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Etiquetas</a>
+                @endunless
+                @if ($isOperator || auth()->user()->can('manage-warehouse-structures'))
                     <a href="{{ route('locations.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Ubicaciones</a>
-                @endcan
-                <a href="{{ route('labels.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Etiquetas</a>
+                @endif
                 @if (auth()->user()?->isSuperAdmin())
                     <a href="{{ route('stock.import') }}" class="button-primary compact-button btn-compact wms-action-primary">Importar stock</a>
                 @endif
@@ -115,7 +117,7 @@
 
     <section class="surface-card stock-filter-card compact-card wms-filter-card">
         <x-operational-table-controls table="operational-stock" :list="$operationalTable" :counts="$operationalCounts"
-            :filters="$operationalFilters" status-param="stock_state" label="Vista de stock" />
+            :filters="$operationalFilters" status-param="stock_state" label="Vista de stock" :allow-csv="! $isOperator" />
         <form method="GET" action="{{ route('stock.index') }}" class="stock-filters compact-filters filters-compact">
             <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
             @if ($canFilterClients)
@@ -569,10 +571,12 @@
                                                 @include('stock._logistic-codes')
                                                 @if ($canFilterClients && $row['row_type'] === 'stock' && $row['item_id'])
                                                     <div class="action-buttons">
-                                                        <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
-                                                        <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
-                                                        @if ($row['pending_placement'] ?? false)
-                                                            <a href="{{ route('stock.relocations.create', ['client_id' => $row['client_id'], 'item_id' => $row['item_id'], 'stock_pallet_id' => $row['id'], 'origin_warehouse_id' => $row['warehouse_id'], 'location_state' => 'unlocated']) }}" class="button-secondary compact-button btn-compact">Reubicar</a>
+                                                        @unless($isOperator)
+                                                            <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
+                                                            <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
+                                                        @endunless
+                                                        @if ($isOperator || ($row['pending_placement'] ?? false))
+                                                            <a href="{{ route('stock.relocations.create', ['client_id' => $row['client_id'], 'item_id' => $row['item_id'], 'stock_pallet_id' => $row['id'], 'origin_warehouse_id' => $row['warehouse_id'], 'location_state' => ($row['pending_placement'] ?? false) ? 'unlocated' : null]) }}" class="button-secondary compact-button btn-compact">Reubicar</a>
                                                         @else
                                                             <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
                                                         @endif
@@ -704,10 +708,12 @@
 
                     @if ($canFilterClients && $row['row_type'] === 'stock' && $row['item_id'])
                         <div class="item-form-actions action-buttons">
-                            <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
-                            <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
-                            @if ($row['pending_placement'] ?? false)
-                                <a href="{{ route('stock.relocations.create', ['client_id' => $row['client_id'], 'item_id' => $row['item_id'], 'stock_pallet_id' => $row['id'], 'origin_warehouse_id' => $row['warehouse_id'], 'location_state' => 'unlocated']) }}" class="button-secondary compact-button btn-compact">Reubicar</a>
+                            @unless($isOperator)
+                                <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
+                                <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
+                            @endunless
+                            @if ($isOperator || ($row['pending_placement'] ?? false))
+                                <a href="{{ route('stock.relocations.create', ['client_id' => $row['client_id'], 'item_id' => $row['item_id'], 'stock_pallet_id' => $row['id'], 'origin_warehouse_id' => $row['warehouse_id'], 'location_state' => ($row['pending_placement'] ?? false) ? 'unlocated' : null]) }}" class="button-secondary compact-button btn-compact">Reubicar</a>
                             @else
                                 <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
                             @endif

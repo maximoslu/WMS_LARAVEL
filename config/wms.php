@@ -573,7 +573,7 @@ return [
                     'title' => 'Operaciones diarias',
                     'icon' => 'operations',
                     'summary' => 'Control diario de pallets, movimientos y base operativa de facturación.',
-                    'minimum_role' => 'almacen',
+                    'minimum_role' => 'administracion',
                     'tag' => 'Operacion',
                     'status' => 'ready',
                     'next_step' => 'Añadir booking, sin booking y reglas finales de facturación FF.',

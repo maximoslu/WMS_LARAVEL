@@ -78,7 +78,7 @@ class AllClientTransportTest extends TestCase
         $again = $service->rebuildForDateAndClient(today()->toDateString(), $client->id, $this->operator->id);
         $this->assertSame($row, app(VehicleOperationReport::class)->forDay($again)['totals']['Entrada']['all']);
         $this->get(route('goods-receipts.show', $receipt))->assertOk()->assertSee(TransportMode::label($mode))->assertDontSee('Tipo de vehículo');
-        $this->get(route('daily-operations.index', ['client_id' => $client->id, 'date' => today()->toDateString()]))->assertOk()->assertSee('Gestiones y viajes por transporte')->assertSee('Subcontratados')->assertDontSee('Camión rígido')->assertDontSee('Tráiler');
+        $this->actingAs(User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())->create())->get(route('daily-operations.index', ['client_id' => $client->id, 'date' => today()->toDateString()]))->assertOk()->assertSee('Gestiones y viajes por transporte')->assertSee('Subcontratados')->assertDontSee('Camión rígido')->assertDontSee('Tráiler');
     }
 
     #[DataProvider('transports')]

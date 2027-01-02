@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Search\SearchTerm;
 use App\Support\Locations\LocationCode;
+use App\Support\OperatorAccess;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockVariantCatalog;
 use Illuminate\Database\Eloquent\Builder;
@@ -77,6 +78,8 @@ class AjaxSearchController extends Controller
 
         $items = Item::query()
             ->with('client')
+            ->when($user->isWarehouseOperator(), fn (Builder $items) => $items
+                ->whereIn('client_id', OperatorAccess::clients($user)))
             ->when($clientId !== null, fn (Builder $builder) => $builder->where('client_id', $clientId))
             ->when($activeOnly, fn (Builder $builder) => $builder->where('active', true))
             ->when(
@@ -106,7 +109,7 @@ class AjaxSearchController extends Controller
                 'units_per_pallet' => $item->units_per_pallet,
                 'merchandise_management_mode' => $item->effectiveMerchandiseManagementMode()->value,
                 'shelf_life_policy' => (object) ($item->catalog['shelf_life'] ?? []),
-                'default_location_id' => $item->default_location_id,
+                'default_location_id' => $user->isWarehouseOperator() ? null : $item->default_location_id,
                 'status' => $item->status,
             ])
             ->values()
@@ -135,6 +138,8 @@ class AjaxSearchController extends Controller
 
         $suppliers = Supplier::query()
             ->where('active', true)
+            ->when($request->user()->isWarehouseOperator(), fn (Builder $suppliers) => $suppliers
+                ->where(fn (Builder $scope) => $scope->whereNull('client_id')->orWhereIn('client_id', OperatorAccess::clients($request->user()))))
             ->when($clientId !== null, function (Builder $builder) use ($clientId): void {
                 $builder->where(function (Builder $builder) use ($clientId): void {
                     $builder
@@ -215,9 +220,15 @@ class AjaxSearchController extends Controller
 
         $normalizedQuery = LocationCode::normalize($query);
         $aliases = LocationCodeAlias::query()->where('code', $normalizedQuery)->pluck('warehouse_id', 'location_id');
+        $authorized = $request->user()->isWarehouseOperator()
+            ? OperatorAccess::warehouses($request->user())->pluck('warehouse_id')->map(fn ($id) => (int) $id)->all()
+            : null;
         $locations = (isset($validated['client_id']) && (int) $validated['client_id'] > 0
             ? $integrity->compatibleLocationOptionsForClient((int) $validated['client_id'])
             : $integrity->activeCanonicalLocationOptions())
+            ->when($authorized !== null, fn ($locations) => $locations->filter(
+                fn (Location $location): bool => in_array((int) $location->warehouse_id, $authorized, true)
+            ))
             ->filter(fn ($location): bool => str_contains(LocationCode::normalize($location->code), $normalizedQuery)
                 || str_contains(LocationCode::normalize($location->displayLabel()), $normalizedQuery)
                 || (! $location->retired() && (int) $aliases->get($location->id) === $location->warehouse_id))
@@ -255,6 +266,7 @@ class AjaxSearchController extends Controller
 
         $lots = StockPallet::query()
             ->with('item')
+            ->when($request->user()->isWarehouseOperator(), fn (Builder $stock) => OperatorAccess::stock($stock, $request->user()))
             ->where('active', true)
             ->whereNotNull('lot')
             ->where('lot', '<>', '')

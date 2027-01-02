@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Support\OperatorAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -30,6 +31,8 @@ final class InboundNotices
         $actor = $this->access->actor($actor);
 
         return InboundNotice::query()
+            ->when($actor->isWarehouseOperator(), fn (Builder $query) => $query
+                ->whereIn('inbound_notices.warehouse_id', OperatorAccess::warehouses($actor)))
             ->when($actor->client_id !== null, fn (Builder $query) => $query->where('inbound_notices.client_id', $actor->client_id))
             ->whereHas('client', fn (Builder $client) => $client->where('active', true))
             ->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('active', true)
@@ -44,7 +47,8 @@ final class InboundNotices
     {
         $ids = $this->visible($actor)->select('inbound_notices.id');
 
-        return GoodsReceipt::query()->where(fn (Builder $query) => $query->whereNull('inbound_notice_id')->orWhereIn('inbound_notice_id', $ids));
+        return GoodsReceipt::query()->where(fn (Builder $query) => $query->whereNull('inbound_notice_id')->orWhereIn('inbound_notice_id', $ids))
+            ->when($actor->isWarehouseOperator(), fn (Builder $receipts) => OperatorAccess::receipts($receipts, $actor));
     }
 
     public function findFor(User $actor, int $clientId, int $warehouseId, int $noticeId): InboundNotice
@@ -261,6 +265,7 @@ final class InboundNotices
 
     public function authorizeReceipt(User $actor, GoodsReceipt $receipt): void
     {
+        OperatorAccess::authorizeReceipt($actor, $receipt);
         abort_if($actor->client_id !== null && (int) $actor->client_id !== (int) $receipt->client_id, 404);
         if ($receipt->inbound_notice_id !== null) {
             $notice = $receipt->inboundNotice;

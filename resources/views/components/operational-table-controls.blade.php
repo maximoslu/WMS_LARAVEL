@@ -1,4 +1,4 @@
-@props(['table', 'list', 'counts', 'filters', 'label' => 'Estado', 'statusParam' => 'status'])
+@props(['table', 'list', 'counts', 'filters', 'label' => 'Estado', 'statusParam' => 'status', 'allowCsv' => true])
 
 @php
     $query = array_filter(
@@ -44,7 +44,9 @@
             </select>
             <button type="submit" class="button-secondary">Ordenar</button>
         </form>
-        <a class="button-secondary" href="{{ request()->url() }}?{{ http_build_query([...$query, 'export' => 'csv']) }}">CSV filtrado</a>
+        @if ($allowCsv)
+            <a class="button-secondary" href="{{ request()->url() }}?{{ http_build_query([...$query, 'export' => 'csv']) }}">CSV filtrado</a>
+        @endif
         <button type="button" class="button-secondary" data-operational-columns hidden
             aria-expanded="false" aria-controls="{{ $table }}-columns">Columnas</button>
         @if ($list->sort !== '')

@@ -79,6 +79,9 @@ class PdaTaskController extends Controller
             ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', StockPutaway::SOURCE))
             ->when(! $picking, fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', GuidedPicking::SOURCE));
         $actor = $context['user']->id;
+        if ($context['user']->isWarehouseOperator()) {
+            $scope->where('operational_tasks.assignee_id', $actor);
+        }
         $today = now('Europe/Madrid')->startOfDay();
         $shift = [
             'pending' => (clone $scope)->whereNull('operational_tasks.assignee_id')->where('operational_tasks.status', OperationalTask::PENDING),
@@ -352,7 +355,7 @@ class PdaTaskController extends Controller
             ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('source_type', '<>', StockPutaway::SOURCE))
             ->when(! GuidedPicking::enabled(), fn (Builder $query) => $query->where('source_type', '<>', GuidedPicking::SOURCE))
             ->where(fn (Builder $query) => $query->where('assignee_id', $context['user']->id)
-                ->when($allowUnassigned, fn (Builder $owner) => $owner
+                ->when($allowUnassigned && ! $context['user']->isWarehouseOperator(), fn (Builder $owner) => $owner
                     ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING))))
             ->when($lock, fn (Builder $query) => $query->lockForUpdate())->findOrFail($id);
     }

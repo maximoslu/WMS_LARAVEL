@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Services\Locations\LocationIntegrityService;
 use App\Support\Locations\LocationCode;
+use App\Support\OperatorAccess;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -87,6 +88,7 @@ class StoreStockRelocationRequest extends FormRequest
             if (! $stockPallet instanceof StockPallet) {
                 return;
             }
+            OperatorAccess::authorizeStock($this->user(), $stockPallet);
 
             if ((int) $stockPallet->client_id !== $clientId || (int) $stockPallet->item_id !== $itemId) {
                 $validator->errors()->add('stock_pallet_id', 'La partida seleccionada no pertenece al cliente y referencia indicados.');
@@ -97,6 +99,11 @@ class StoreStockRelocationRequest extends FormRequest
             }
 
             if ($this->isSplit()) {
+                if ($this->user()->isWarehouseOperator()) {
+                    foreach (Location::query()->whereIn('id', array_column($this->allocations(), 'location_id'))->get() as $location) {
+                        OperatorAccess::authorizeStock($this->user(), $stockPallet, (int) $location->warehouse_id);
+                    }
+                }
                 $this->validateSplit($validator, $stockPallet, $clientId);
 
                 return;
@@ -110,6 +117,7 @@ class StoreStockRelocationRequest extends FormRequest
             if (! $destination instanceof Location) {
                 return;
             }
+            OperatorAccess::authorizeStock($this->user(), $stockPallet, (int) $destination->warehouse_id);
 
             if (! app(LocationIntegrityService::class)->isLocationCompatibleWithClient($destination, $clientId)) {
                 $validator->errors()->add('destination_location_id', 'La ubicación destino debe ser canónica, estar activa y pertenecer a un almacén compatible con el cliente.');

@@ -11,6 +11,7 @@ use App\Models\Warehouse;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockAvailability;
 use App\Support\Locations\LocationCode;
+use App\Support\OperatorAccess;
 use App\Support\Warehouses\WarehouseCode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -337,10 +338,14 @@ class StockOverviewBuilder
             ->with([
                 'client',
                 'item.client',
-                'item.defaultLocation.warehouse',
+                'item.defaultLocation' => fn ($location) => $location
+                    ->when($filters['operator'] ?? null, fn ($query, User $operator) => $query
+                        ->whereIn('warehouse_id', OperatorAccess::warehouses($operator)))
+                    ->with('warehouse'),
                 'location.warehouse',
                 'unlocatedWarehouse',
             ])
+            ->when($filters['operator'] ?? null, fn (Builder $stock, User $operator) => OperatorAccess::stock($stock, $operator))
             ->when($includeDeficits,
                 fn (Builder $query) => $query->withStockOrDeficit(),
                 fn (Builder $query) => $query->withPhysicalStock())
@@ -423,6 +428,7 @@ class StockOverviewBuilder
     private function withoutStockQuery(array $filters, bool $includeDeficits = true): Builder
     {
         return Item::query()
+            ->when($filters['operator'] ?? null, fn (Builder $items) => $items->whereRaw('1 = 0'))
             ->with(['client', 'defaultLocation.warehouse'])
             ->when($filters['client_id'] !== null, fn (Builder $query) => $query->where('client_id', $filters['client_id']))
             ->when(($filters['location_state'] ?? null) === 'unlocated', fn (Builder $query) => $query->whereRaw('1 = 0'))
@@ -469,6 +475,7 @@ class StockOverviewBuilder
             ? $locationState : 'all';
 
         return [
+            'operator' => $user->isWarehouseOperator() ? $user : null,
             'client_id' => $this->resolveClientId($user, $filters['client_id'] ?? null),
             'item_id' => $isClient ? null : (isset($filters['item_id']) && (int) $filters['item_id'] > 0
                 ? (int) $filters['item_id']
@@ -881,8 +888,7 @@ class StockOverviewBuilder
             ->pluck('row_id')
             ->map(fn ($id) => (int) $id)
             ->all();
-        $batches = StockPallet::query()
-            ->with(['client', 'item.client', 'item.defaultLocation.warehouse', 'location.warehouse', 'unlocatedWarehouse'])
+        $batches = $this->stockQuery($filters)
             ->when(! $filters['is_client'], fn (Builder $query) => $query->with([
                 'logisticUnits' => fn ($units) => $units->inStock()->select(['id', 'stock_pallet_id', 'code'])->orderBy('id'),
             ]))

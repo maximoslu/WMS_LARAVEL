@@ -185,7 +185,7 @@ class TiAutoVehicleOperationsTest extends TestCase
         $again = $service->rebuildForDateAndClient(today()->toDateString(), $this->client->id, $this->operator->id);
         $this->assertSame($report, app(VehicleOperationReport::class)->forDay($again));
         $this->assertSame(6, (int) $again->lines->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-        $this->actingAs($this->operator)->get(route('daily-operations.index', ['client_id' => $this->client->id, 'date' => today()->toDateString()]))->assertOk()->assertSee('Gestiones y viajes por vehículo')->assertSee('Sin clasificar')->assertSee('FactuSol');
+        $this->actingAs(User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())->create())->get(route('daily-operations.index', ['client_id' => $this->client->id, 'date' => today()->toDateString()]))->assertOk()->assertSee('Gestiones y viajes por vehículo')->assertSee('Sin clasificar')->assertSee('FactuSol');
     }
 
     public function test_completing_a_dispatch_later_does_not_move_or_duplicate_the_service(): void
@@ -209,7 +209,7 @@ class TiAutoVehicleOperationsTest extends TestCase
         $receipt->update(['status' => GoodsReceipt::STATUS_CONFIRMED]);
         $day = app(DailyOperationRecalculationService::class)->rebuildForDateAndClient(today()->toDateString(), $this->client->id, $this->operator->id);
         $this->assertSame(1, app(VehicleOperationReport::class)->forDay($day)['totals']['Entrada']['all']['management']);
-        $this->actingAs($this->operator)->get(route('daily-operations.index', ['client_id' => $this->client->id]))->assertOk()->assertDontSee('Gestiones y viajes por vehículo');
+        $this->actingAs(User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())->create())->get(route('daily-operations.index', ['client_id' => $this->client->id]))->assertOk()->assertDontSee('Gestiones y viajes por vehículo');
     }
 
     public function test_subcontracted_receipt_counts_one_maximo_trip_and_client_receipt_counts_none(): void

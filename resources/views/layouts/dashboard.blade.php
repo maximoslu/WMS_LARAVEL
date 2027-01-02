@@ -12,10 +12,14 @@
     </head>
     <body
         class="brand-body app-shell-body u01-shell"
-        data-activity-heartbeat-url="{{ route('traceability.activity.heartbeat') }}"
+        @unless(auth()->user()->isWarehouseOperator()) data-activity-heartbeat-url="{{ route('traceability.activity.heartbeat') }}" @endunless
         data-current-route-name="{{ request()->route()?->getName() }}"
     >
         @php($user = auth()->user())
+        @php($warehouseOperator = $user->isWarehouseOperator())
+        @php($homeRoute = $warehouseOperator ? 'stock.index' : 'dashboard')
+        @php($accountRoute = $warehouseOperator ? 'operator.password.edit' : 'profile.edit')
+        @php($accountLabel = $warehouseOperator ? 'Contraseña' : 'Mi perfil')
         @php($userName = $user->name)
         @php($roleName = $user->role?->name ?? 'Sin rol asignado')
         @php($userAvatarUrl = $user->avatar_url)
@@ -31,7 +35,7 @@
         <aside class="app-drawer" id="app-drawer" data-app-drawer aria-hidden="true">
             <div class="app-drawer-panel surface-card">
                 <div class="app-drawer-header">
-                    <a href="{{ route('dashboard') }}" class="app-drawer-brand" aria-label="Ir al panel de control">
+                    <a href="{{ route($homeRoute) }}" class="app-drawer-brand" aria-label="Ir al inicio">
                         <img
                             src="{{ asset('brand/maximo-logo-horizontal.png') }}"
                             alt="MAXIMO Servicios Logisticos"
@@ -67,17 +71,23 @@
                 </div>
 
                 <nav class="app-drawer-nav ops-nav" aria-label="Navegación principal">
-                    <a href="{{ route('dashboard') }}" class="ops-nav-link u01-home{{ request()->routeIs('dashboard') ? ' is-active' : '' }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
-                        <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="dashboard" /></span><strong>Hoy</strong></span>
-                    </a>
+                    @if ($warehouseOperator)
+                        <a href="{{ route('pda.terminal') }}" class="ops-nav-link u01-home">
+                            <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Terminal PDA</strong></span>
+                        </a>
+                    @else
+                        <a href="{{ route('dashboard') }}" class="ops-nav-link u01-home{{ request()->routeIs('dashboard') ? ' is-active' : '' }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+                            <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="dashboard" /></span><strong>Hoy</strong></span>
+                        </a>
+                    @endif
 
-                    @if (\App\Support\AcademyCatalog::allows($user))
+                    @if (! $warehouseOperator && \App\Support\AcademyCatalog::allows($user))
                         <a href="{{ route('academy.index') }}" class="ops-nav-link{{ request()->routeIs('academy.*') ? ' is-active' : '' }}" @if(request()->routeIs('academy.*')) aria-current="page" @endif>
                             <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="academy" /></span><strong>Academia MAXIMO</strong></span>
                         </a>
                     @endif
 
-                    @if (\App\Http\Middleware\TrainingLabEnabled::enabled() && $user->active)
+                    @if (! $warehouseOperator && \App\Http\Middleware\TrainingLabEnabled::enabled() && $user->active)
                         <a href="{{ route('training.index') }}" class="ops-nav-link{{ request()->routeIs('training.*') ? ' is-active' : '' }}" @if(request()->routeIs('training.*')) aria-current="page" @endif>
                             <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Formación</strong></span>
                         </a>
@@ -128,14 +138,14 @@
                 </nav>
 
                 <div class="app-drawer-utilities">
-                    <a href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs('profile.*') ? ' is-active' : '' }}" @if(request()->routeIs('profile.*')) aria-current="page" @endif>
+                    <a href="{{ route($accountRoute) }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs($accountRoute) ? ' is-active' : '' }}" @if(request()->routeIs($accountRoute)) aria-current="page" @endif>
                         <span class="app-action-icon" aria-hidden="true">
                             <x-module-icon name="profile" />
                         </span>
-                        <span>Mi perfil</span>
+                        <span>{{ $accountLabel }}</span>
                     </a>
 
-                    <a href="{{ route('notifications.index') }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs('notifications.*') ? ' is-active' : '' }}" aria-label="{{ $notificationsAriaLabel }}" @if(request()->routeIs('notifications.*')) aria-current="page" @endif>
+                    @unless($warehouseOperator)<a href="{{ route('notifications.index') }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs('notifications.*') ? ' is-active' : '' }}" aria-label="{{ $notificationsAriaLabel }}" @if(request()->routeIs('notifications.*')) aria-current="page" @endif>
                         <span class="app-action-icon" aria-hidden="true">
                             <x-module-icon name="notifications" />
                         </span>
@@ -143,7 +153,7 @@
                         @if ($unreadNotificationsCount > 0)
                             <span class="users-pending-count">{{ $unreadNotificationsCount }}</span>
                         @endif
-                    </a>
+                    </a>@endunless
 
                     <form method="POST" action="{{ route('logout') }}" class="app-drawer-logout">
                         @csrf
@@ -187,7 +197,7 @@
                         <span>Menú</span>
                     </button>
 
-                    <a href="{{ route('dashboard') }}" class="app-topbar-brand" aria-label="Ir al panel de control">
+                    <a href="{{ route($homeRoute) }}" class="app-topbar-brand" aria-label="Ir al inicio">
                         <img
                             src="{{ asset('brand/maximo-logo-horizontal.png') }}"
                             alt="MAXIMO Servicios Logisticos"
@@ -203,6 +213,7 @@
 
                 <div class="app-topbar-end">
                     <div class="app-topbar-actions">
+                        @unless($warehouseOperator)
                         <x-global-search />
                         <a href="{{ route('notifications.index') }}" class="button-secondary compact-button btn-compact app-topbar-action app-notification-link{{ request()->routeIs('notifications.*') ? ' is-active' : '' }}" aria-label="{{ $notificationsAriaLabel }}">
                             <span class="app-action-icon" aria-hidden="true">
@@ -213,12 +224,13 @@
                                 <span class="users-pending-count">{{ $unreadNotificationsCount }}</span>
                             @endif
                         </a>
+                        @endunless
 
-                        <a aria-label="Mi perfil" href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-topbar-action{{ request()->routeIs('profile.*') ? ' is-active' : '' }}">
+                        <a aria-label="{{ $accountLabel }}" href="{{ route($accountRoute) }}" class="button-secondary compact-button btn-compact app-topbar-action{{ request()->routeIs($accountRoute) ? ' is-active' : '' }}">
                             <span class="app-action-icon" aria-hidden="true">
                                 <x-module-icon name="profile" />
                             </span>
-                            <span class="app-topbar-action-copy">Mi perfil</span>
+                            <span class="app-topbar-action-copy">{{ $accountLabel }}</span>
                         </a>
                     </div>
 

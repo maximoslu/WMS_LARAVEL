@@ -19,6 +19,7 @@ use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
+use App\Support\OperatorAccess;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\ShelfLife;
@@ -75,6 +76,11 @@ class GoodsReceiptStockApplicationService
         $unlocatedIds = $receipt->lines->pluck('unlocated_warehouse_id')->filter()->unique()->values()->all();
         $warehouses = Warehouse::query()->whereKey($unlocatedIds)->orderBy('id')->sharedLock()->get()->keyBy('id');
         foreach ($receipt->lines as $line) {
+            if ($user->isWarehouseOperator()) {
+                $warehouseId = $line->location_id === null
+                    ? $line->unlocated_warehouse_id : $locations->get($line->location_id)?->warehouse_id;
+                abort_unless(OperatorAccess::canUse($user, (int) $receipt->client_id, (int) $warehouseId), 403);
+            }
             if ($line->unlocated_warehouse_id !== null) {
                 $warehouse = $warehouses->get($line->unlocated_warehouse_id);
                 if ($line->location_id !== null || $warehouse === null || ! $this->locationIntegrity->warehouseAcceptsReceiptsForClient($warehouse, (int) $receipt->client_id)) {

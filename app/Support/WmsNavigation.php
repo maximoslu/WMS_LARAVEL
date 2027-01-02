@@ -19,6 +19,10 @@ class WmsNavigation
             ->map(function (array $section) use ($user, $roleLevels): ?array {
                 $children = collect($section['children'] ?? [])
                     ->filter(function (array $child) use ($user, $roleLevels): bool {
+                        if ($user->isWarehouseOperator() && ! OperatorAccess::allowsRoute($child['route'] ?? null)) {
+                            return false;
+                        }
+
                         if (isset($child['exact_role']) && ! $user->hasRole($child['exact_role'])) {
                             return false;
                         }

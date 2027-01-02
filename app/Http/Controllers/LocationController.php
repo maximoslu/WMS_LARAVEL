@@ -16,6 +16,7 @@ use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\LocationCatalogService;
 use App\Services\Locations\LocationManagementSelection;
 use App\Support\Locations\LocationCode;
+use App\Support\OperatorAccess;
 use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +37,10 @@ class LocationController extends Controller
     public function index(Request $request, PalletCapacity $pallets): View|RedirectResponse
     {
         $filters = $this->selection->filters($request->query());
+        if ($request->user()->isWarehouseOperator()) {
+            return $this->operatorCatalog($request, $filters);
+        }
+
         $physical = $this->selection->query($filters)
             ->with(['warehouse'])
             ->orderBy('warehouse_id');
@@ -89,6 +94,24 @@ class LocationController extends Controller
             'linked' => $linked,
             'filters' => $filters,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
+        ]);
+    }
+
+    private function operatorCatalog(Request $request, array $filters): View
+    {
+        $actor = $request->user();
+        $warehouses = Warehouse::query()->whereIn('id', OperatorAccess::warehouses($actor))->orderBy('name')->get();
+        abort_if($filters['warehouse_id'] > 0 && ! $warehouses->contains('id', $filters['warehouse_id']), 404);
+        $filters['occupancy'] = '';
+        $filters['status'] = 'active';
+        $locations = $this->selection->query($filters)->whereIn('warehouse_id', $warehouses->modelKeys())
+            ->with('warehouse')->orderBy('warehouse_id');
+
+        return view('locations.operator-catalog', [
+            'locations' => LocationCode::applyNaturalOrder($locations)->paginate(25)->withQueryString(),
+            'filters' => $filters,
+            'warehouses' => $warehouses,
+            'navigationSections' => WmsNavigation::sectionsForUser($actor),
         ]);
     }
 

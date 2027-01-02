@@ -6,12 +6,14 @@ use App\Enums\MerchandiseManagementMode;
 use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\LocationIntegrityService;
 use App\Support\GoodsReceipts\GoodsReceiptDocumentRules;
+use App\Support\OperatorAccess;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockBatchCalculator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -232,6 +234,13 @@ class StoreGoodsReceiptRequest extends FormRequest
             $client = Client::query()->find($clientId);
             abort_if($this->user()?->client_id !== null && (int) $this->user()->client_id !== $clientId, 403);
             $receipt = $this->route('goodsReceipt');
+            if ($this->user()->isWarehouseOperator()) {
+                abort_unless(OperatorAccess::clients($this->user())->where('allowed_scope.client_id', $clientId)->exists(), 403);
+                if ($receipt instanceof GoodsReceipt) {
+                    OperatorAccess::authorizeReceipt($this->user(), $receipt);
+                    abort_unless((int) $receipt->client_id === $clientId, 403);
+                }
+            }
             if ($this->boolean('receipt_flow') && $receipt instanceof GoodsReceipt && (int) $receipt->client_id !== $clientId) {
                 $validator->errors()->add('client_id', 'El cliente del borrador queda fijado al crearlo.');
             }
@@ -256,6 +265,14 @@ class StoreGoodsReceiptRequest extends FormRequest
                 $picoUnits = $this->validPeakTotal($this->normalizePeaks($line));
                 $locationId = (int) ($line['location_id'] ?? 0);
                 $unlocatedWarehouseId = (int) ($line['unlocated_warehouse_id'] ?? 0);
+                if ($this->user()->isWarehouseOperator()) {
+                    $warehouseId = $locationId > 0 ? (int) Location::query()->whereKey($locationId)->value('warehouse_id') : $unlocatedWarehouseId;
+                    if ($warehouseId > 0) {
+                        abort_unless(OperatorAccess::canUse($this->user(), $clientId, $warehouseId), 403);
+                    } elseif (! $draftSave) {
+                        $validator->errors()->add("lines.$index.location_id", 'Selecciona una ubicación o SIN UBICAR de una nave autorizada.');
+                    }
+                }
 
                 if ($itemId > 0) {
                     $itemData = Item::query()

@@ -25,7 +25,7 @@ class DailyOperationFfBreakdownTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2026-09-18 10:00:00'));
         $this->seed(RoleSeeder::class);
-        $user = $this->makeWarehouseUser();
+        $user = $this->makeAdministrationUser();
         $client = Client::factory()->create();
         $item = Item::factory()->create(['client_id' => $client->id, 'units_per_pallet' => 100]);
 
@@ -77,9 +77,9 @@ class DailyOperationFfBreakdownTest extends TestCase
             ->assertSee('Cauce normal');
     }
 
-    private function makeWarehouseUser(): User
+    private function makeAdministrationUser(): User
     {
-        $role = Role::query()->where('slug', Role::ALMACEN)->firstOrFail();
+        $role = Role::query()->where('slug', Role::ADMINISTRACION)->firstOrFail();
 
         return User::factory()->create(['role_id' => $role->id]);
     }

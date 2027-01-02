@@ -933,28 +933,28 @@ Route::middleware('auth')->group(function (): void {
         });
 
     Route::get('/operaciones-diarias', [DailyOperationController::class, 'index'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.index');
     Route::get('/operaciones-diarias/servicios-ejecutados', [ExecutedServiceReportController::class, 'index'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.executed-services');
     Route::post('/operaciones-diarias/dia', [DailyOperationController::class, 'upsertDay'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.day.upsert');
     Route::post('/operaciones-diarias/lineas', [DailyOperationController::class, 'storeLine'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.lines.store');
     Route::post('/operaciones-diarias/recalcular', [DailyOperationController::class, 'recalculate'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.recalculate');
     Route::post('/operaciones-diarias/{dailyOperationDay}/ajustar-base-historica', [DailyOperationController::class, 'adjustHistoricalBase'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.historical-base.adjust');
     Route::put('/operaciones-diarias/lineas/{dailyOperationLine}', [DailyOperationController::class, 'updateLine'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.lines.update');
     Route::delete('/operaciones-diarias/lineas/{dailyOperationLine}', [DailyOperationController::class, 'destroyLine'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('daily-operations.lines.destroy');
 
     Route::get('/bookings', [BookingController::class, 'index'])

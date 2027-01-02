@@ -32,12 +32,14 @@ use App\Services\Locations\LocationIntegrityService;
 use App\Services\Returns\ReturnAccess;
 use App\Services\Stock\StockSerials;
 use App\Support\OperationalTable;
+use App\Support\OperatorAccess;
 use App\Support\Stock\PeakBreakdown;
 use App\Support\Stock\ShelfLife;
 use App\Support\TodayDashboard;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
 use App\Support\WmsNavigation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,7 +80,8 @@ class GoodsReceiptController extends Controller
         $scope = $this->inboundNotices->visibleReceipts($request->user())
             ->when($actorClientId !== null, fn ($query) => $query->where('client_id', $actorClientId))
             ->with(['client', 'supplier', 'creator'])
-            ->withCount(['lines', 'stockPallets'])
+            ->withCount(['lines', 'stockPallets' => fn ($stock) => $request->user()->isWarehouseOperator()
+                ? OperatorAccess::stock($stock, $request->user()) : $stock])
             ->when($incidents, TodayDashboard::receiptIncidents(...))
             ->when($clientFilter > 0, fn ($query) => $query->where('client_id', $clientFilter))
             ->when($supplierFilter > 0, fn ($query) => $query->where('supplier_id', $supplierFilter))
@@ -112,7 +115,7 @@ class GoodsReceiptController extends Controller
             'receipts' => $list->query()->paginate(25)->withQueryString(),
             'operationalTable' => $list,
             'operationalCounts' => $list->counts(),
-            'clients' => Client::query()->when($actorClientId !== null, fn ($query) => $query->whereKey($actorClientId))->orderBy('name')->get(),
+            'clients' => $this->receiptClients($request)->orderBy('name')->get(),
             'suppliers' => $this->visibleSuppliers($request),
             'filters' => [
                 'client_id' => $clientFilter > 0 ? $clientFilter : null,
@@ -228,6 +231,7 @@ class GoodsReceiptController extends Controller
                     ->first();
 
                 if ($existingReceipt instanceof GoodsReceipt) {
+                    OperatorAccess::authorizeReceipt($request->user(), $existingReceipt);
                     abort_if((int) $existingReceipt->client_id !== (int) $validated['client_id'], 409, 'El borrador de esta solicitud corresponde a otro cliente.');
 
                     return [
@@ -379,9 +383,12 @@ class GoodsReceiptController extends Controller
             'lines.item',
             'lines.location',
             'lines.unlocatedWarehouse',
-            'stockPallets.item',
-            'stockPallets.location',
-            'stockPallets.unlocatedWarehouse',
+            'stockPallets' => function ($stock) use ($request): void {
+                if ($request->user()->isWarehouseOperator()) {
+                    OperatorAccess::stock($stock->getQuery(), $request->user());
+                }
+                $stock->with(['item', 'location', 'unlocatedWarehouse']);
+            },
             'inboundNotice',
             'returnLine.returnCase',
             'quarantineCases.recorder',
@@ -403,7 +410,7 @@ class GoodsReceiptController extends Controller
             'receipt' => $goodsReceipt,
             'quarantineCases' => $cases,
             'quarantineRecordableLines' => $recordable,
-            'aiEnabled' => (bool) config('services.openai.receipt_enabled', false),
+            'aiEnabled' => ! $request->user()->isWarehouseOperator() && (bool) config('services.openai.receipt_enabled', false),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -822,24 +829,39 @@ class GoodsReceiptController extends Controller
     {
         $lineValues = $this->lineValues($request, $receipt);
         $clientId = $this->selectedClientId($request, $receipt);
-        $actorClientId = $request->user()->client_id;
+        $actor = $request->user();
         $noticeWarehouseId = $receipt->inboundNotice?->warehouse_id;
         $locations = $this->locationOptions($clientId);
         $warehouses = $clientId === null ? collect() : $this->locationIntegrityService->receiptWarehouseOptionsForClient($clientId);
+        $clients = $this->receiptClients($request)->where('active', true)->orderBy('name')->get();
+        $pairs = null;
+        if ($actor->isWarehouseOperator()) {
+            $pairs = OperatorAccess::pairs($actor)->get(['allowed_scope.client_id', 'allowed_scope.warehouse_id'])
+                ->groupBy('warehouse_id');
+            $locations = $locations->filter(fn (Location $location): bool => $pairs->has($location->warehouse_id))->values();
+            $warehouses = $warehouses->filter(fn ($warehouse): bool => $pairs->get($warehouse->id, collect())->contains('client_id', $clientId))->values();
+        }
         if ($noticeWarehouseId !== null) {
             $locations = $locations->where('warehouse_id', $noticeWarehouseId)->values();
             $warehouses = $warehouses->where('id', $noticeWarehouseId)->values();
         }
+        $locationClientOptions = $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients, forReceipt: true);
+        if ($pairs !== null) {
+            foreach ($locations as $location) {
+                $locationClientOptions[$location->id] = array_values(array_intersect(
+                    $locationClientOptions[$location->id] ?? [], $pairs->get($location->warehouse_id)->pluck('client_id')->all(),
+                ));
+            }
+        }
 
         return [
             'receipt' => $receipt,
-            'clients' => $clients = Client::query()->where('active', true)
-                ->when($actorClientId !== null, fn ($query) => $query->whereKey($actorClientId))->orderBy('name')->get(),
+            'clients' => $clients,
             'suppliers' => $this->visibleSuppliers($request),
             'locations' => $locations,
             'warehouseOptions' => $warehouses,
             'receiptStep' => $receipt->exists ? min(3, max(1, (int) $request->old('receipt_step', $request->integer('step', 2)))) : 1,
-            'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients, forReceipt: true),
+            'locationClientOptions' => $locationClientOptions,
             'lineValues' => $lineValues,
             'shelfLifePolicies' => Item::query()
                 ->where('client_id', $clientId)
@@ -857,8 +879,19 @@ class GoodsReceiptController extends Controller
         $clientId = $request->user()->client_id;
 
         return Supplier::query()->where('active', true)
+            ->when($request->user()->isWarehouseOperator(), fn (Builder $suppliers) => $suppliers
+                ->where(fn (Builder $scope) => $scope->whereNull('client_id')->orWhereIn('client_id', OperatorAccess::clients($request->user()))))
             ->when($clientId !== null, fn ($query) => $query->where(fn ($scope) => $scope->where('client_id', $clientId)->orWhereNull('client_id')))
             ->orderBy('name')->get();
+    }
+
+    private function receiptClients(Request $request): Builder
+    {
+        $actor = $request->user();
+
+        return Client::query()
+            ->when($actor->client_id !== null, fn (Builder $clients) => $clients->whereKey($actor->client_id))
+            ->when($actor->isWarehouseOperator(), fn (Builder $clients) => $clients->whereIn('id', OperatorAccess::clients($actor)));
     }
 
     /** @return Collection<int, Location> */

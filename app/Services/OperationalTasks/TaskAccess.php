@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
+use App\Support\OperatorAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,11 @@ final class TaskAccess
             return false;
         }
 
+        if ($actor->isWarehouseOperator() && ! OperatorAccess::warehouses($actor)->where('warehouse_operator.warehouse_id', $warehouseId)
+            ->when($lock, fn (Query $query) => $query->lockForUpdate())->first()) {
+            return false;
+        }
+
         return $actor->isSuperAdmin() || OperationalTaskScope::query()
             ->where('user_id', $actor->id)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
             ->where('enabled', true)->when($lock, fn (Builder $query) => $query->lockForUpdate())->first(['id']) !== null;
@@ -54,11 +60,12 @@ final class TaskAccess
     public function visible(User $actor, bool $available = false): Builder
     {
         return $this->withinScopes(OperationalTask::query(), $actor, 'operational_tasks')
+            ->when($actor->isWarehouseOperator(), fn (Builder $query) => $query->where('assignee_id', $actor->id))
             ->when($available, fn (Builder $query) => $query->where('status', '<>', OperationalTask::CLOSED)
                 ->where(fn (Builder $owner) => $owner->where('assignee_id', $actor->id)
                     ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING)))
                 ->where(fn (Builder $lease) => $lease->whereNull('assignment_expires_at')->orWhere('assignment_expires_at', '<=', now())))
-            ->when(! $available && ! $actor->canAccessRole(Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id));
+            ->when(! $available && ! $actor->isWarehouseOperator() && ! $actor->canAccessRole(Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id));
     }
 
     /** @template T of Builder|Query
@@ -69,6 +76,7 @@ final class TaskAccess
     public function withinScopes(Builder|Query $records, User $actor, string $table): Builder|Query
     {
         return $records
+            ->when($actor->isWarehouseOperator(), fn ($query) => $query->whereIn("$table.warehouse_id", OperatorAccess::warehouses($actor)))
             ->when($actor->client_id !== null, fn ($query) => $query->where("$table.client_id", $actor->client_id))
             ->when(! $actor->isSuperAdmin(), fn ($query) => $query->whereExists(fn (Query $scopes) => $scopes
                 ->selectRaw('1')->from('operational_task_scopes')->where('user_id', $actor->id)->where('enabled', true)

@@ -32,7 +32,7 @@ class DailyOperationController extends Controller
 
     public function index(Request $request): View
     {
-        abort_unless($request->user()?->canAccessRole(Role::ALMACEN), 403);
+        abort_unless($request->user()?->canAccessRole(Role::ADMINISTRACION), 403);
 
         $selectedDate = $this->selectedDate($request);
         $clients = Client::query()->where('active', true)->orderBy('name')->get();
@@ -72,7 +72,7 @@ class DailyOperationController extends Controller
             'serviceLevelBreakdown' => $serviceLevelBreakdown,
             'vehicleReport' => $day !== null ? app(VehicleOperationReport::class)->forDay($day) : ['totals' => [], 'sources' => []],
             'billingDetails' => $day !== null ? $this->billingDetails($day, $serviceLevelBreakdown['ff_dispatch_ids']) : [],
-            'canManage' => $request->user()?->canAccessRole(Role::ALMACEN) === true,
+            'canManage' => $request->user()?->canAccessRole(Role::ADMINISTRACION) === true,
             'canAdjustHistoricalBase' => $request->user()?->canAccessRole(Role::ADMINISTRACION) === true,
             'lineBeingEdited' => $lineBeingEdited,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
@@ -81,7 +81,7 @@ class DailyOperationController extends Controller
 
     public function upsertDay(UpsertDailyOperationDayRequest $request): RedirectResponse
     {
-        abort_unless($request->user()?->canAccessRole(Role::ALMACEN), 403);
+        abort_unless($request->user()?->canAccessRole(Role::ADMINISTRACION), 403);
 
         $validated = $request->validated();
 
@@ -112,7 +112,7 @@ class DailyOperationController extends Controller
 
     public function storeLine(StoreDailyOperationLineRequest $request): RedirectResponse
     {
-        abort_unless($request->user()?->canAccessRole(Role::ALMACEN), 403);
+        abort_unless($request->user()?->canAccessRole(Role::ADMINISTRACION), 403);
 
         $validated = $request->validated();
         $day = $this->firstOrCreateDay($validated['operation_date'], (int) $validated['client_id'], (int) $request->user()->id);
@@ -143,7 +143,7 @@ class DailyOperationController extends Controller
 
     public function recalculate(Request $request): RedirectResponse
     {
-        abort_unless($request->user()?->canAccessRole(Role::ALMACEN), 403);
+        abort_unless($request->user()?->canAccessRole(Role::ADMINISTRACION), 403);
 
         $validated = $request->validate([
             'operation_date' => ['required', 'date'],
@@ -186,7 +186,7 @@ class DailyOperationController extends Controller
 
     public function updateLine(UpdateDailyOperationLineRequest $request, DailyOperationLine $dailyOperationLine): RedirectResponse
     {
-        abort_unless($request->user()?->canAccessRole(Role::ALMACEN), 403);
+        abort_unless($request->user()?->canAccessRole(Role::ADMINISTRACION), 403);
         abort_if(! $dailyOperationLine->canBeManuallyManaged(), 422, 'Las lineas automaticas de operativa real se recalculan desde la operativa y no se editan manualmente.');
 
         $validated = $request->validated();
@@ -224,7 +224,7 @@ class DailyOperationController extends Controller
 
     public function destroyLine(Request $request, DailyOperationLine $dailyOperationLine): RedirectResponse
     {
-        abort_unless($request->user()?->canAccessRole(Role::ALMACEN), 403);
+        abort_unless($request->user()?->canAccessRole(Role::ADMINISTRACION), 403);
         abort_if(! $dailyOperationLine->canBeManuallyManaged(), 422, 'Las lineas automaticas de operativa real se eliminan recalculando la operativa.');
 
         $day = $dailyOperationLine->day;
