@@ -40,6 +40,7 @@ class LocationController extends Controller
         if ($request->user()->isWarehouseOperator()) {
             return $this->operatorCatalog($request, $filters);
         }
+        abort_unless($request->user()->can('manage-warehouse-structures'), 403);
 
         $physical = $this->selection->query($filters)
             ->with(['warehouse'])

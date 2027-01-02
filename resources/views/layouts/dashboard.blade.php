@@ -35,7 +35,7 @@
         <aside class="app-drawer" id="app-drawer" data-app-drawer aria-hidden="true">
             <div class="app-drawer-panel surface-card">
                 <div class="app-drawer-header">
-                    <a href="{{ route($homeRoute) }}" class="app-drawer-brand" aria-label="Ir al inicio">
+                    <a href="{{ route($homeRoute) }}" class="app-drawer-brand" aria-label="{{ $warehouseOperator ? 'Ir al inicio' : 'Ir al panel de control' }}">
                         <img
                             src="{{ asset('brand/maximo-logo-horizontal.png') }}"
                             alt="MAXIMO Servicios Logisticos"
@@ -197,7 +197,7 @@
                         <span>Menú</span>
                     </button>
 
-                    <a href="{{ route($homeRoute) }}" class="app-topbar-brand" aria-label="Ir al inicio">
+                    <a href="{{ route($homeRoute) }}" class="app-topbar-brand" aria-label="{{ $warehouseOperator ? 'Ir al inicio' : 'Ir al panel de control' }}">
                         <img
                             src="{{ asset('brand/maximo-logo-horizontal.png') }}"
                             alt="MAXIMO Servicios Logisticos"

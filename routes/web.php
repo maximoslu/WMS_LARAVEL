@@ -686,7 +686,7 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::SUPERADMIN)
         ->name('stock.import.confirm');
     Route::get('/ubicaciones', [LocationController::class, 'index'])
-        ->middleware('can:manage-warehouse-structures')
+        ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('locations.index');
     Route::post('/ubicaciones/recomendaciones', LocationRecommendationController::class)
         ->middleware(['minimum.role:'.Role::ALMACEN, 'throttle:30,1'])
