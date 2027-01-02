@@ -11,7 +11,7 @@
     </label>
 </div>
 <input type="hidden" name="must_change_password" value="0">
-<label class="wms-check">
+<label class="toggle-field">
     <input type="checkbox" name="must_change_password" value="1" @checked(old('must_change_password', true))>
     Pedir cambio de contraseña en el próximo acceso
 </label>

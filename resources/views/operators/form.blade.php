@@ -62,7 +62,7 @@
                 @unless ($operator)
                     @include('operators.password-fields', ['label' => 'Contraseña inicial'])
                     <input type="hidden" name="active" value="0">
-                    <label class="wms-check">
+                    <label class="toggle-field">
                         <input type="checkbox" name="active" value="1" @checked(old('active', true))>
                         Activar la cuenta al crearla
                     </label>
@@ -84,7 +84,7 @@
                                     $clientSelection = array_map('intval', (array) ($selectedClients[$warehouse->id] ?? []));
                                 @endphp
                                 <div class="surface-card compact-card">
-                                    <label class="wms-check">
+                                    <label class="toggle-field">
                                         <input type="checkbox" name="warehouse_ids[]" value="{{ $warehouse->id }}" @checked(in_array($warehouse->id, $selectedWarehouses, true))>
                                         {{ $warehouse->name }} ({{ $warehouse->code }})
                                     </label>
@@ -93,7 +93,7 @@
                                             <summary>Clientes autorizados{{ $clientSelection ? ' ('.count($clientSelection).')' : '' }}</summary>
                                             @foreach ($clients as $client)
                                                 <div>
-                                                    <label class="wms-check">
+                                                    <label class="toggle-field">
                                                         <input type="checkbox" name="warehouse_clients[{{ $warehouse->id }}][]" value="{{ $client->id }}" @checked(in_array($client->id, $clientSelection, true))>
                                                         {{ $client->name }}
                                                     </label>
