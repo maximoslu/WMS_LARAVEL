@@ -94,6 +94,7 @@ class WarehouseOperatorManagementTest extends TestCase
         $this->patch(route('operators.password', $operator), [
             'password' => $password, 'password_confirmation' => $password, 'must_change_password' => true,
         ])->assertSessionHasNoErrors();
+        $this->get(route('operators.edit', $operator))->assertOk()->assertSee('Contraseña restablecida.');
         $operator->refresh();
         $this->assertFalse($operator->active);
         $this->assertGreaterThan($version, $operator->operator_session_version);
