@@ -127,7 +127,7 @@
 
         @if (! $canManageAssignments)
             <article class="surface-card compact-card users-note wms-admin-note">
-                <p>Administracion puede consultar y editar datos basicos. Solo superadmin puede asignar rol, cliente y activar o desactivar usuarios.</p>
+                <p>Administración puede editar datos básicos y gestionar las cuentas de operarios desde <a href="{{ route('operators.index') }}">Operarios de almacén</a>. La asignación de roles generales corresponde a Superadministración.</p>
             </article>
         @endif
 
@@ -168,7 +168,7 @@
                                     <td>
                                         <div class="stock-cell-main wms-admin-identity">
                                             <strong>{{ $managedUser->name }}</strong>
-                                            <span class="users-table-email">{{ $managedUser->email }}</span>
+                                            <span class="users-table-email">{{ $managedUser->username ?? $managedUser->email }}</span>
                                         </div>
                                     </td>
                                     <td>
@@ -192,7 +192,7 @@
                                         <div class="inline-actions action-buttons wms-row-actions">
                                             <a href="{{ route('users.edit', $managedUser) }}" class="button-secondary compact-button btn-table">Editar</a>
 
-                                            @if (auth()->user()->isSuperAdmin() && ! auth()->user()->is($managedUser))
+                                            @if (auth()->user()->isSuperAdmin() && ! auth()->user()->is($managedUser) && ! $managedUser->isWarehouseOperator())
                                                 <form method="POST" action="{{ route('users.toggle-active', $managedUser) }}">
                                                     @csrf
                                                     @method('PATCH')

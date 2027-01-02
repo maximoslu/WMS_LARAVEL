@@ -1161,6 +1161,9 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('suppliers.toggle-active');
 
+    require __DIR__.'/operators.php';
+    require __DIR__.'/operators-activity.php';
+
     Route::get('/usuarios', [UserManagementController::class, 'index'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('users.index');

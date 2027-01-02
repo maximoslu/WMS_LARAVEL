@@ -29,6 +29,7 @@ class UserManagementController extends Controller
                 $query->where(function ($query) use ($search): void {
                     $query
                         ->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('username', 'like', '%'.$search.'%')
                         ->orWhere('email', 'like', '%'.$search.'%');
                 });
             })
@@ -56,9 +57,12 @@ class UserManagementController extends Controller
         ]);
     }
 
-    public function edit(Request $request, User $user): View
+    public function edit(Request $request, User $user): View|RedirectResponse
     {
         $this->ensureEditable($request->user(), $user);
+        if ($user->isWarehouseOperator()) {
+            return redirect()->route('operators.edit', $user);
+        }
 
         return view('users.edit', [
             'managedUser' => $user->load(['role', 'client']),
@@ -73,6 +77,7 @@ class UserManagementController extends Controller
     {
         $actor = $request->user();
         $this->ensureEditable($actor, $user);
+        abort_if($user->isWarehouseOperator(), 403);
 
         $validated = $request->validated();
 
@@ -122,7 +127,7 @@ class UserManagementController extends Controller
     public function toggleActive(Request $request, User $user, AuditLogService $audit): RedirectResponse
     {
         abort_unless($request->user()->isSuperAdmin(), 403);
-        abort_if($request->user()->is($user), 403);
+        abort_if($request->user()->is($user) || $user->isWarehouseOperator(), 403);
 
         $old = ['active' => $user->active];
         DB::transaction(function () use ($request, $user, $audit, $old): void {

@@ -117,7 +117,8 @@ class AccessRequestController extends Controller
         $actor = $request->user();
 
         $accessRequest = DB::transaction(function () use ($accessRequest, $selectedRole, $clientId, $actor): AccessRequest {
-            $user = User::query()->where('email', $accessRequest->email)->first();
+            $user = User::query()->where('email', $accessRequest->email)->lockForUpdate()->first();
+            abort_if($user?->isWarehouseOperator(), 409, 'El correo pertenece a una cuenta gestionada desde Operarios de almacén.');
 
             if ($user === null) {
                 $user = User::query()->create([
