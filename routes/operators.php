@@ -1,10 +1,9 @@
 <?php
 
 use App\Http\Controllers\WarehouseOperatorController;
-use App\Models\Role;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('minimum.role:'.Role::ADMINISTRACION)->prefix('operarios')->name('operators.')->group(function (): void {
+Route::middleware('can:manage-warehouse-operators')->prefix('operarios')->name('operators.')->group(function (): void {
     Route::get('/', [WarehouseOperatorController::class, 'index'])->name('index');
     Route::get('/crear', [WarehouseOperatorController::class, 'create'])->name('create');
     Route::post('/', [WarehouseOperatorController::class, 'store'])->name('store');

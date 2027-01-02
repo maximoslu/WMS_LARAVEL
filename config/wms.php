@@ -632,6 +632,7 @@ return [
                     'icon' => 'users',
                     'summary' => 'Gestiona las cuentas individuales y sus naves autorizadas.',
                     'minimum_role' => 'administracion',
+                    'ability' => 'manage-warehouse-operators',
                     'status' => 'ready',
                     'active_patterns' => ['operators.index', 'operators.create', 'operators.edit'],
                 ],

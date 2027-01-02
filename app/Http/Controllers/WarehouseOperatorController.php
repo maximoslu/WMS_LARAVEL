@@ -200,9 +200,14 @@ class WarehouseOperatorController extends Controller
 
     private function record(User $operator, string $event, string $description, array $old = [], array $new = []): void
     {
+        $warehouseIds = array_values(array_unique(array_merge(
+            $old['warehouse_ids'] ?? [],
+            $new['warehouse_ids'] ?? $operator->operatorWarehouses()->pluck('warehouses.id')->all(),
+        )));
         $this->audit->record(
             event: $event, module: 'warehouse_operators', description: $description,
             auditable: $operator, subject: $operator, oldValues: $old, newValues: $new,
+            metadata: ['warehouse_ids' => $warehouseIds],
         );
     }
 

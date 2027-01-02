@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Role;
 use App\Support\OperatorPassword;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -11,7 +10,7 @@ class OperatorProfileRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRoleLevel(Role::ADMINISTRACION)
+        return $this->user()?->can('manage-warehouse-operators')
             && ($this->route('operator') === null || $this->route('operator')->isWarehouseOperator());
     }
 

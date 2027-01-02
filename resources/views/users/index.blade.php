@@ -127,7 +127,11 @@
 
         @if (! $canManageAssignments)
             <article class="surface-card compact-card users-note wms-admin-note">
-                <p>Administración puede editar datos básicos y gestionar las cuentas de operarios desde <a href="{{ route('operators.index') }}">Operarios de almacén</a>. La asignación de roles generales corresponde a Superadministración.</p>
+                <p>Administración puede editar datos básicos. La asignación de roles generales corresponde a Superadministración.
+                    @can('manage-warehouse-operators')
+                        Las cuentas de operario se gestionan desde <a href="{{ route('operators.index') }}">Operarios de almacén</a>.
+                    @endcan
+                </p>
             </article>
         @endif
 

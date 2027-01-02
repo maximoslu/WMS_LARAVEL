@@ -25,6 +25,7 @@ class UserManagementController extends Controller
 
         $users = User::query()
             ->with(['role', 'client'])
+            ->when($request->user()->cannot('manage-warehouse-operators'), fn ($query) => $query->whereNull('username'))
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query
