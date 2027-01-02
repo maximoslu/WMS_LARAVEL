@@ -1,9 +1,10 @@
 <div class="item-form-grid form-grid">
-    <label class="auth-field">
-        <span>{{ $label }}</span>
-        <input class="auth-input" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required>
-        <small class="helper-text">Al menos 12 caracteres.</small>
-    </label>
+    <div class="auth-field">
+        <label for="operator-password">{{ $label }}</label>
+        <input class="auth-input" id="operator-password" type="password" name="password" autocomplete="new-password"
+               aria-describedby="operator-password-help" minlength="12" maxlength="72" required>
+        <small id="operator-password-help" class="helper-text">Al menos 12 caracteres.</small>
+    </div>
     <label class="auth-field">
         <span>Confirmar contraseña</span>
         <input class="auth-input" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" maxlength="72" required>
