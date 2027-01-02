@@ -113,6 +113,10 @@ final class DispatchManifestTest extends TestCase
         $this->travel(2)->seconds();
         $this->post($scan, ['code' => $codes[0]])->assertRedirect()->assertSessionHas('status', 'Lectura ya registrada. El total no cambia.');
         $this->assertEquals($original, DispatchManifestUnit::query()->sole()->verified_at);
+        $scanAudit = AuditLog::query()->where('event', 'dispatch_manifest_unit_scanned')->sole();
+        $this->assertSame($this->operator->id, (int) $scanAudit->user_id);
+        $this->assertSame($this->operator->name, $scanAudit->user_name);
+        $this->assertSame($manifest->vehicle_plate, $scanAudit->metadata['vehicle_plate']);
         $sign = route('pda.dispatch-loading.sign', $manifest);
         $this->post($sign, ['signed_name' => 'Firma ficticia', 'attestation' => '1'])->assertRedirect();
         $this->post($sign, ['signed_name' => 'Firma ficticia', 'attestation' => '1'])->assertRedirect();

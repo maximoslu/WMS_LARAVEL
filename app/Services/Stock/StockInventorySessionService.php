@@ -324,6 +324,7 @@ class StockInventorySessionService
                         : null,
                     'notes' => filled($notes) ? trim((string) $notes) : null,
                 ],
+                metadata: ['warehouse_id' => $location->warehouse_id, 'location_id' => $location->location_id],
             );
 
             return $location->fresh('checker');

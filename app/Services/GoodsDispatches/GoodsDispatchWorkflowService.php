@@ -92,6 +92,7 @@ class GoodsDispatchWorkflowService
             StockPallet::query()->where('client_id', $dispatch->client_id)->whereKey($batchIds)
                 ->orderBy('id')->lockForUpdate()->get(['id']);
             $dispatch->load(['lines.allocations', 'merchandiseRequest']);
+            $beforeLoading = ['status' => $dispatch->status, 'quantity_units' => $dispatch->loadedUnitsCount()];
 
             $isCorrection = $dispatch->status === GoodsDispatch::STATUS_SENT;
             $previousLoadedUnits = $isCorrection
@@ -309,6 +310,10 @@ class GoodsDispatchWorkflowService
                 );
             }
 
+            $sites = StockPallet::query()->where('client_id', $dispatch->client_id)->whereKey($batchIds)->with('location')
+                ->get()->map(fn (StockPallet $batch) => $batch->stockWarehouseId())->filter()->unique()->values();
+            $actual = $dispatch->fresh(['lines.allocations']);
+
             $this->audit->record(
                 event: 'goods_dispatch_loading_confirmed',
                 module: 'goods_dispatches',
@@ -317,7 +322,9 @@ class GoodsDispatchWorkflowService
                 subject: $dispatch->merchandiseRequest,
                 user: $user,
                 clientId: $dispatch->client_id,
-                newValues: ['line_count' => count($linePayload), 'status' => $dispatch->status],
+                oldValues: $beforeLoading,
+                newValues: ['line_count' => count($linePayload), 'status' => $actual->status, 'quantity_units' => $actual->loadedUnitsCount()],
+                metadata: ['warehouse_id' => $sites->count() === 1 ? $sites->first() : null, 'warehouse_ids' => $sites->all()],
                 correlationId: $correlationId,
             );
         });

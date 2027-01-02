@@ -17,6 +17,7 @@ use App\Models\Location;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Activity\ReceiptAuditContext;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsReceipts\GoodsReceiptAiExtractionService;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
@@ -279,6 +280,7 @@ class GoodsReceiptController extends Controller
                     user: $request->user(),
                     clientId: $receipt->client_id,
                     newValues: $receipt->only(['client_id', 'supplier_id', 'receipt_number', 'received_at', 'document_date', 'status', 'has_incident', 'incident_notes']),
+                    metadata: ReceiptAuditContext::for($receipt),
                 );
 
                 return [
@@ -526,6 +528,7 @@ class GoodsReceiptController extends Controller
                     clientId: $goodsReceipt->client_id,
                     oldValues: $oldValues,
                     newValues: $goodsReceipt->fresh()->only(array_keys($oldValues)),
+                    metadata: ReceiptAuditContext::for($goodsReceipt->fresh()),
                     correlationId: $correlationId,
                 );
 

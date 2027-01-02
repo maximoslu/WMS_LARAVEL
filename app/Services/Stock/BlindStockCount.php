@@ -218,6 +218,19 @@ class BlindStockCount
             $matches = $physical === $line->expected_units && (! $line->capturesSerials()
                 || $this->serialKeys($scans['serials']) === $this->serialKeys($identity['expected_serials']));
             $line->update(['state' => $round === 2 ? 'review' : ($matches ? 'matched' : 'second')]);
+            $this->audit->record(
+                'stock_count_read', 'stock_inventory', 'Lectura de inventario registrada.',
+                auditable: $session, subject: $line, user: $actor, clientId: $session->client_id,
+                oldValues: ['status' => $line->getPrevious()['state'] ?? null],
+                newValues: ['status' => $line->state, 'physical_units' => $physical],
+                metadata: [
+                    'warehouse_id' => $line->inventoryLocation->warehouse_id,
+                    'location_id' => $line->inventoryLocation->location_id,
+                    'sku' => $identity['sku'] ?? null,
+                    'lot' => $identity['lot'] ?? null,
+                    'stock_pallet_id' => $line->stock_pallet_id,
+                ],
+            );
             $this->closeIfFinished($actor, $session);
 
             return 'saved';

@@ -4,6 +4,7 @@ namespace App\Services\GoodsReceipts;
 
 use App\Models\GoodsReceipt;
 use App\Models\User;
+use App\Services\Activity\ReceiptAuditContext;
 use App\Services\Audit\AuditLogService;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
@@ -94,6 +95,7 @@ class GoodsReceiptConfirmationService
                     'stock_applied_at' => $receipt->stock_applied_at,
                     'notify_on_confirmation' => $receipt->notify_on_confirmation,
                 ],
+                metadata: ReceiptAuditContext::for($receipt),
                 correlationId: $correlationId,
             );
 

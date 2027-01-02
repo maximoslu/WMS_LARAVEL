@@ -12,6 +12,7 @@ use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\StockReservationEvent;
 use App\Models\User;
+use App\Services\Audit\AuditLogService;
 use App\Support\Stock\LotNormalizer;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -21,7 +22,10 @@ use Illuminate\Validation\ValidationException;
 
 final class StockReservations
 {
-    public function __construct(private readonly StockAvailability $availability) {}
+    public function __construct(
+        private readonly StockAvailability $availability,
+        private readonly AuditLogService $audit,
+    ) {}
 
     /** @param list<string> $serials */
     public function revise(
@@ -129,6 +133,24 @@ final class StockReservations
                 default => 'modified',
             };
             $this->record($reservation, $event, $before, $operationKey, $fingerprint, $actor, $reason);
+            $this->audit->record(
+                'stock_reserved', 'stock', match ($event) {
+                    'created' => 'Mercancía reservada para el pedido.',
+                    'released' => 'Unidades de la reserva liberadas.',
+                    default => 'Reserva de mercancía modificada.',
+                },
+                auditable: $order, subject: $reservation, user: $actor, clientId: $order->client_id,
+                oldValues: ['quantity_units' => $before],
+                newValues: ['quantity_units' => $quantity],
+                metadata: [
+                    'warehouse_id' => $batch->stockWarehouseId(),
+                    'location_id' => $batch->location_id,
+                    'sku' => $line->item?->sku,
+                    'lot' => $batch->lot,
+                    'stock_pallet_id' => $batch->id,
+                ],
+                correlationId: $operationKey,
+            );
 
             return $reservation;
         }, attempts: 5);

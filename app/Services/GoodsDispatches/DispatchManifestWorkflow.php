@@ -148,6 +148,14 @@ final class DispatchManifestWorkflow
             }
 
             $unit->update(['verified_at' => now(), 'verified_by' => $actor->id, 'pda_device_id' => $device->id]);
+            $this->audit->record(
+                'dispatch_manifest_unit_scanned', 'goods_dispatches', 'Bulto verificado en la carga mediante PDA.',
+                auditable: $manifest, subject: $unit->shipment->dispatch, user: $actor, clientId: $manifest->client_id,
+                oldValues: ['status' => 'Pendiente de lectura'],
+                newValues: ['status' => 'Verificado', 'quantity_units' => $unit->quantity_units],
+                metadata: ['warehouse_id' => $manifest->warehouse_id, 'vehicle_plate' => $manifest->vehicle_plate, 'logistic_unit_code' => $unit->code],
+                source: 'pda',
+            );
 
             return 'Lectura registrada.';
         }, 3);
@@ -311,7 +319,8 @@ final class DispatchManifestWorkflow
     private function record(string $event, string $message, DispatchManifest $manifest, ?GoodsDispatch $dispatch, User $actor, string $source = 'web'): void
     {
         $this->audit->record('dispatch_manifest_'.$event, 'goods_dispatches', $message,
-            auditable: $manifest, subject: $dispatch, user: $actor, clientId: $manifest->client_id, source: $source);
+            auditable: $manifest, subject: $dispatch, user: $actor, clientId: $manifest->client_id,
+            metadata: ['warehouse_id' => $manifest->warehouse_id, 'vehicle_plate' => $manifest->vehicle_plate], source: $source);
     }
 
     private function invalid(string $field, string $message): never
