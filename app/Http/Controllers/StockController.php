@@ -44,6 +44,15 @@ class StockController extends Controller
         $isClient = $user?->hasRole(Role::CLIENTE) === true;
 
         abort_if($isClient && $user->client_id === null, 403);
+        if ($operator) {
+            $warehouseId = $request->integer('warehouse_id');
+            $clientId = $request->integer('client_id');
+            abort_if($warehouseId > 0 && ! OperatorAccess::warehouses($user)
+                ->where('warehouse_operator.warehouse_id', $warehouseId)->exists(), 404);
+            abort_if($clientId > 0 && ! OperatorAccess::clients($user)
+                ->where('allowed_scope.client_id', $clientId)->exists(), 404);
+            abort_if($clientId > 0 && $warehouseId > 0 && ! OperatorAccess::canUse($user, $clientId, $warehouseId), 404);
+        }
 
         $listFilters = $request->only([
             'client_id',

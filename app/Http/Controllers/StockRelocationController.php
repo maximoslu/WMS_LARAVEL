@@ -47,6 +47,10 @@ class StockRelocationController extends Controller
             'location_state' => $request->query('location_state') === 'unlocated' ? 'unlocated' : '',
             'origin_warehouse_id' => $request->integer('origin_warehouse_id') > 0 ? $request->integer('origin_warehouse_id') : null,
         ];
+        if ($operator && $filters['origin_warehouse_id'] !== null) {
+            abort_unless(OperatorAccess::warehouses($actor)
+                ->where('warehouse_operator.warehouse_id', $filters['origin_warehouse_id'])->exists(), 404);
+        }
 
         return view('stock.relocate', [
             'clients' => $this->clientsWithStock($actor),

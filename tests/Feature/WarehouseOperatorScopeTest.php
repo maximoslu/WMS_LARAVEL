@@ -14,6 +14,7 @@ use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskAccess;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class WarehouseOperatorScopeTest extends TestCase
@@ -35,6 +36,8 @@ class WarehouseOperatorScopeTest extends TestCase
             ->assertDontSee('ALCANCE-OTRO-CLIENTE')->assertDontSee('ALCANCE-OTRA-NAVE');
         $this->get(route('stock.index', ['location_state' => 'unlocated']))->assertOk()
             ->assertSee('ALCANCE-PENDIENTE')->assertDontSee('ALCANCE-VALIDO');
+        $this->get(route('stock.index', ['warehouse_id' => $outside->id]))->assertNotFound();
+        $this->get(route('stock.index', ['client_id' => $other->id]))->assertNotFound();
         $this->getJson(route('ajax.items', ['q' => 'ALCANCE']))->assertOk()
             ->assertJsonMissing(['sku' => 'ALCANCE-OTRO-CLIENTE'])->assertJsonFragment(['sku' => 'ALCANCE-VALIDO']);
         $this->getJson(route('ajax.lots', ['q' => 'ALCANCE']))->assertOk()->assertJsonCount(2, 'data');
@@ -94,6 +97,40 @@ class WarehouseOperatorScopeTest extends TestCase
             ->assertSee('QA-BORRADOR-PROPIO')->assertDontSee('QA-BORRADOR-AJENO');
         $this->get(route('goods-receipts.edit', $own))->assertOk();
         $this->get(route('goods-receipts.show', $foreign))->assertNotFound();
+    }
+
+    public function test_receipt_confirmation_uses_the_authenticated_operator_and_rejects_an_unassigned_destination(): void
+    {
+        [$operator, $tenant, , $warehouse, $outside] = $this->operator();
+        $item = Item::factory()->for($tenant)->create(['units_per_pallet' => 80]);
+        $this->signIn($operator);
+        $data = [
+            'receipt_flow' => 1, 'receipt_step' => 3, 'submission_token' => (string) Str::uuid(),
+            'client_id' => $tenant->id, 'notify_on_confirmation' => 0,
+            'receipt_number' => 'QA-ENTRADA-INC010',
+        ];
+        $line = [
+            'item_id' => $item->id, 'lot' => 'QA-LOTE-INC010', 'quantity_units' => 80,
+            'units_per_pallet' => 80, 'pallet_count' => 1,
+        ];
+        $this->postJson(route('goods-receipts.store'), $data + [
+            'lines' => [$line + ['unlocated_warehouse_id' => $outside->id]],
+        ])->assertForbidden();
+        $this->post(route('goods-receipts.store'), $data + [
+            'lines' => [$line + ['unlocated_warehouse_id' => $warehouse->id]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $receipt = GoodsReceipt::query()->where('receipt_number', 'QA-ENTRADA-INC010')->sole();
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('goods_receipts', [
+            'id' => $receipt->id, 'status' => GoodsReceipt::STATUS_CONFIRMED,
+            'created_by' => $operator->id, 'confirmed_by' => $operator->id, 'stock_applied_by' => $operator->id,
+        ]);
+        $this->assertDatabaseHas('stock_pallets', [
+            'item_id' => $item->id, 'quantity_units' => 80, 'unlocated_warehouse_id' => $warehouse->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'goods_receipt_confirmed', 'user_id' => $operator->id, 'user_name' => $operator->name,
+        ]);
     }
 
     private function operator(): array
