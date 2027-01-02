@@ -8086,3 +8086,7 @@ Servidor_MONGE · Dirección, Administración y Almacén. Candidata aislada en c
 ## 02/01/2027 · INC-009 · Stock, Ubicaciones y Pedidos
 
 Servidor_MONGE · Rama `codex/inc-009` sobre `5a28ce7c`. La revisión operativa identifica las salidas que bloquean la retirada de ubicaciones y conserva el origen de las expediciones aplicadas. Stock separa su desplegable de los filtros. Pedidos presenta las cantidades por pico y guarda el origen acreditado en las nuevas líneas. Candidata en validación aislada. [Expediente técnico](docs/research/WMS_INC_009_STOCK_UBICACIONES_PEDIDOS.md).
+
+## 02/01/2027 · INC-010 · Operarios de almacén
+
+Servidor_MONGE · Rama `codex/inc-010` sobre `aefec59c`. Cuentas individuales web y PDA, asignación explícita de naves y clientes, revocación de sesiones e historial operativo. MySQL focal integrado verificado con datos ficticios. El despliegue y el cotejo de 18102 se registran en el expediente de Dirección. [Expediente técnico](docs/research/WMS_INC_010_OPERARIOS.md).

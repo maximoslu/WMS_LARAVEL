@@ -12,4 +12,4 @@ Se reutiliza el rol de Almacén. Las cuentas gestionadas tienen un nombre de usu
 
 La asignación de naves se registra en `warehouse_operator`. Los datos de mercancía y las tareas se limitan a pares cliente–nave explícitos en `operational_task_scopes`. Una nave exclusiva concede su cliente propietario activo. Una nave compartida requiere elegir los clientes autorizados.
 
-02/01/2027 · El catálogo operativo y su interfaz están implementados. Se confirmó Forge 87312438 en la base `aefec59c`; el recinto 18102 sirve esa misma revisión. Acceso, ámbito y actividad avanzan en worktrees separados. Primera acción exacta: integrar los tres componentes y comprobar los permisos y las sesiones con datos ficticios antes de iniciar la validación completa.
+02/01/2027 · Acceso, ámbito y actividad integrados en `codex/inc-010`. El foco MySQL completó 331 pruebas y 3.296 aserciones. Los escenarios visuales con usuarios ficticios verifican alta, aislamiento y revocación en dos anchos. Primera acción exacta: cerrar Laravel y validar el recorrido PDA y la gestión de operarios sobre el corte final. Publicar por avance directo una vez verificadas las pruebas y sincronizar 18102.

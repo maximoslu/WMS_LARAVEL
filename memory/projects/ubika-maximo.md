@@ -839,3 +839,7 @@ El Diseñador confirma equivalencias y conserva los IDs, existencias y medidas d
 ## 02/01/2027 · INC-009 · Trazabilidad de ubicaciones y picos
 
 La retirada lógica de ubicaciones usa la carga física pendiente y los conflictos operativos de la nave. El detalle histórico lee el origen del movimiento o de la instantánea. Los picos conservan cantidad, lote y partida, además de fecha y ubicación acreditadas en los nuevos pedidos. [Expediente](../../docs/research/WMS_INC_009_STOCK_UBICACIONES_PEDIDOS.md).
+
+## 02/01/2027 · INC-010 · Identidad operativa
+
+Las cuentas nuevas de operario se identifican con usuario individual. El ámbito requiere nave asignada y, para mercancía y tareas, un par cliente–nave explícito. La web y la PDA verifican la vigencia de la sesión. Control de actividad presenta la auditoría individual y los movimientos de inventario existentes. [Expediente](../../docs/research/WMS_INC_010_OPERARIOS.md).
