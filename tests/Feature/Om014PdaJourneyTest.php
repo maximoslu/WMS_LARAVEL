@@ -18,6 +18,7 @@ use App\Services\Stock\OrderProcesses;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PickingWaveFixture;
 use Tests\TestCase;
 
@@ -25,7 +26,8 @@ final class Om014PdaJourneyTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_two_partial_dispatches_from_three_confirmed_receipts_through_pda_and_manifest(): void
+    #[DataProvider('terminalIdentities')]
+    public function test_two_partial_dispatches_from_three_confirmed_receipts_through_pda_and_manifest(bool $withUsername): void
     {
         $this->withoutVite();
         config(['wms.picking_laboratory' => true, 'wms.order_process_laboratory' => true, 'deca.dispatch.enabled' => false]);
@@ -48,11 +50,18 @@ final class Om014PdaJourneyTest extends TestCase
         $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         $device = $this->postJson(route('pda.devices.store'), $scope + ['label' => 'PDA ficticia OM-014'])
             ->assertOk()->getCookie(PdaIdentity::DEVICE_COOKIE)->getValue();
-        $this->postJson(route('pda.pins.store'), $scope + ['user_id' => $operator->id, 'pin' => '654321', 'pin_confirmation' => '654321'])->assertOk();
+        if ($withUsername) {
+            $credentials = ['username' => 'om014.operaria', 'password' => 'Contraseña de ensayo OM014'];
+            $operator->forceFill($credentials + ['email' => null, 'must_change_password' => false])->save();
+            $operator->operatorWarehouses()->attach($warehouse->id);
+        } else {
+            $this->postJson(route('pda.pins.store'), $scope + ['user_id' => $operator->id, 'pin' => '654321', 'pin_confirmation' => '654321'])->assertOk();
+            $credentials = ['email' => $operator->email, 'pin' => '654321'];
+        }
         $this->app['auth']->forgetGuards();
         $session = $this->withCookie(PdaIdentity::DEVICE_COOKIE, $device)
-            ->postJson(route('pda.login'), ['email' => $operator->email, 'pin' => '654321'])
-            ->assertOk()->getCookie(PdaIdentity::SESSION_COOKIE)->getValue();
+            ->postJson(route('pda.login'), $credentials)
+            ->assertOk()->assertJsonPath('user.id', $operator->id)->getCookie(PdaIdentity::SESSION_COOKIE)->getValue();
         $this->withCookie(PdaIdentity::SESSION_COOKIE, $session);
 
         $receive = function (string $reference, array $serials) use ($admin, $client, $supplier, $item, $location): InventoryMovement {
@@ -92,7 +101,7 @@ final class Om014PdaJourneyTest extends TestCase
         $this->get(route('picking.index', ['scope' => $client->id.':'.$warehouse->id, 'stage' => 'processes']))
             ->assertOk()->assertSee('2 uds. pendientes de entrada');
 
-        $ship = function (int $quantity, string $vehicle, array $expectedSerials, bool $first) use ($admin, $operator, $order, $line, $location, $item, $service): GuidedPickingRun {
+        $ship = function (int $quantity, string $vehicle, array $expectedSerials, bool $first) use ($admin, $operator, $order, $line, $location, $item, $service, $withUsername): GuidedPickingRun {
             $key = (string) Str::uuid();
             $this->actingAs($admin)->post(route('picking.processes.crossdock.release', $order), [
                 'operator_id' => $operator->id, 'operation_key' => $key,
@@ -123,6 +132,9 @@ final class Om014PdaJourneyTest extends TestCase
                     $this->assertDatabaseMissing('operational_task_events', ['operation_key' => $confirmation['operation_key']]);
                 }
                 $ack = $this->postJson($command, $confirmation)->assertOk()->assertJsonPath('confirmation.quantity_units', $plan->planned_units)->json();
+                $this->assertDatabaseHas('operational_task_events', [
+                    'operation_key' => $confirmation['operation_key'], 'actor_id' => $operator->id,
+                ]);
                 $this->getJson(route('pda.tasks.receipt', [$task, $confirmation['operation_key']]))->assertOk()->assertExactJson(['receipt' => $ack]);
                 $this->postJson($command, $confirmation)->assertOk()->assertExactJson($ack);
             }
@@ -133,7 +145,7 @@ final class Om014PdaJourneyTest extends TestCase
             $this->assertSame($first ? [$line->id => 2] : [], $handoff['pending']);
             $this->assertDatabaseCount('guided_picking_shortages', 0);
             $job = DB::table('packing_jobs')->where('preparation_key', $key)->sole();
-            $this->actingAs($operator)->get(route('packing.show', $job->id))->assertOk()->assertSee($order->referenceCode());
+            $this->actingAs($withUsername ? $admin : $operator)->get(route('packing.show', $job->id))->assertOk()->assertSee($order->referenceCode());
             $this->post(route('packing.add', $job->id), [
                 'packaging' => 'box', 'weight_g' => 1200, 'width_mm' => 200, 'length_mm' => 400, 'height_mm' => 180,
                 'contents' => [$line->id => $quantity], 'operation_key' => (string) Str::uuid(),
@@ -154,9 +166,11 @@ final class Om014PdaJourneyTest extends TestCase
             $scan = route('pda.dispatch-loading.scan', $manifest);
             $parcel = ['code' => $manifest->units()->sole()->code];
             $this->post($scan, $parcel)->assertRedirect()->assertSessionHas('status', 'Lectura registrada.');
+            $this->assertSame($operator->id, $manifest->units()->sole()->verified_by);
             $this->post($scan, $parcel)->assertRedirect()->assertSessionHas('status', 'Lectura ya registrada. El total no cambia.');
             $this->post(route('pda.dispatch-loading.sign', $manifest), ['signed_name' => 'Nombre ficticio OM-014', 'attestation' => '1'])
                 ->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame($operator->id, $manifest->fresh()->signed_by);
             $this->assertSame($first ? 0 : 1, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
             $depart = route('dispatch-manifests.depart', [$manifest, $dispatch]);
             $this->actingAs($admin)->post($depart)->assertRedirect()->assertSessionHasNoErrors();
@@ -191,5 +205,13 @@ final class Om014PdaJourneyTest extends TestCase
         $this->assertSame([$firstId => ['OM-A1', 'OM-A2'], $secondId => ['OM-B1', 'OM-B2', 'OM-B3'], $thirdId => ['OM-C1', 'OM-C2']],
             StockReservationEvent::query()->whereIn('stock_reservation_id', [$firstId, $secondId, $thirdId])->where('event', 'consumed')
                 ->orderBy('stock_reservation_id')->get()->keyBy('stock_reservation_id')->map(fn ($event) => $event->details['consumed_serials'])->all());
+    }
+
+    public static function terminalIdentities(): array
+    {
+        return [
+            'email y PIN heredados' => [false],
+            'operaria identificada sin correo' => [true],
+        ];
     }
 }
