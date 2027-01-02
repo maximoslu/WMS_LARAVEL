@@ -97,6 +97,18 @@ class GoodsDispatchLine extends Model
         return $this->hasMany(GoodsDispatchLineAllocation::class);
     }
 
+    public function recordedDispatchMovements(): HasMany
+    {
+        return $this->hasMany(InventoryMovement::class, 'source_line_id')
+            ->where('source_line_type', $this->getMorphClass())
+            ->where('source_type', (new GoodsDispatch)->getMorphClass())
+            ->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('inventory_movements as reversal')
+                ->whereColumn('reversal.reversal_of_id', 'inventory_movements.id')->where('reversal.movement_type', InventoryMovement::REVERSAL))
+            ->with(['originLocation.warehouse', 'originWarehouse'])
+            ->orderBy('inventory_movements.id');
+    }
+
     public function lineType(): string
     {
         return in_array((string) $this->line_type, WmsLineType::values(), true)
@@ -429,6 +441,42 @@ class GoodsDispatchLine extends Model
      */
     public function pickingLocationSummaries(bool $fullLocation = false): Collection
     {
+        $historical = $this->usesRecordedPickingOrigin();
+        if ($historical) {
+            $recorded = $this->recordedDispatchMovements->where('source_id', $this->goods_dispatch_id)
+                ->where('client_id', $this->dispatch->client_id);
+
+            if ($recorded->isNotEmpty()) {
+                return $recorded->map(function (InventoryMovement $movement) use ($fullLocation): array {
+                    $snapshot = $this->allocations->firstWhere('stock_pallet_id', $movement->stock_pallet_id)?->location_text;
+                    $units = -(int) $movement->units_delta;
+
+                    return [
+                        'location' => $movement->dispatchOriginLabel($fullLocation) ?? (filled($snapshot) ? $snapshot : 'Sin origen acreditado'),
+                        'lot' => $movement->lot,
+                        'quantity' => number_format($units, 0, ',', '.').' uds',
+                        'units' => $units,
+                    ];
+                })->values();
+            }
+
+            if ($this->allocations->isEmpty() && $this->stock_pallet_id !== null) {
+                return collect([[
+                    'location' => 'Sin origen acreditado',
+                    'lot' => $this->lot,
+                    'quantity' => $this->loadedQuantityLabel(),
+                    'units' => $this->loadedUnitsTotal(),
+                ]]);
+            }
+
+            return $this->allocations->map(fn (GoodsDispatchLineAllocation $allocation): array => [
+                'location' => filled($allocation->location_text) ? $allocation->location_text : 'Sin origen acreditado',
+                'lot' => $allocation->lot,
+                'quantity' => $allocation->pickingQuantityLabel($this->lineType() === WmsLineType::UNIT),
+                'units' => $allocation->loadedUnits(),
+            ])->values();
+        }
+
         if ($this->automatic_unit_allocation) {
             return collect();
         }
@@ -464,6 +512,12 @@ class GoodsDispatchLine extends Model
             'quantity' => $hasRecordedLoading ? $this->loadedQuantityLabel() : null,
             'units' => $hasRecordedLoading ? $this->loadedUnitsTotal() : 0,
         ]]);
+    }
+
+    public function usesRecordedPickingOrigin(): bool
+    {
+        return $this->dispatch?->hasStockApplied()
+            && in_array($this->dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true);
     }
 
     /**

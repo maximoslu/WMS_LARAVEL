@@ -143,6 +143,105 @@ class OrderStockSelectionTest extends TestCase
         $this->assertSame(100, $earlierArrival->fresh()->quantity_units);
     }
 
+    public function test_peak_breakdown_matches_draft_submission_preparation_and_portal(): void
+    {
+        $client = Client::factory()->create(['stock_rotation_policy' => 'fefo', 'show_storage_occupancy_to_client' => false]);
+        $item = Item::factory()->for($client)->create(['sku' => 'INC009-PICOS', 'units_per_pallet' => 2000]);
+        $warehouse = Warehouse::factory()->for($client)->create(['name' => 'Nave pico privada']);
+        $first = $this->batch($item, null, '2026-03-20', attributes: [
+            'units_per_pallet' => 2000, 'quantity_units' => 3775, 'peak_1' => 95, 'peak_2' => 1680,
+            'unlocated_warehouse_id' => $warehouse->id, 'shelf_life' => ['expiry' => '2029-03-20'],
+        ]);
+        $laterExpiry = $this->batch($item, 'LOT-450', '2026-02-10', attributes: [
+            'units_per_pallet' => 2000, 'quantity_units' => 2450, 'peak_1' => 450, 'shelf_life' => ['expiry' => '2030-01-01'],
+        ]);
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $portal = $this->actor(Role::CLIENTE, $client);
+        $line = ['item_id' => $item->id, 'line_type' => 'peak', 'quantity' => 1];
+        $payload = ['client_id' => $client->id, 'submit_action' => 'draft', 'service_level' => 'standard_24h', 'lines' => [
+            array_replace($line, ['stock_pallet_id' => $first->id]),
+            array_replace($line, ['stock_pallet_id' => $first->id, 'stock_peak_index' => 1]),
+            $line,
+        ]];
+
+        $expected = [
+            "Pico 2 · 1.680 unidades · Sin lote · Partida #{$first->id} · Entrada 20/03/2026",
+            "Pico 1 · 95 unidades · Sin lote · Partida #{$first->id} · Entrada 20/03/2026",
+            "Pico 1 · 450 unidades · Lote LOT-450 · Partida #{$laterExpiry->id} · Entrada 10/02/2026",
+        ];
+        $previewRoute = route('merchandise-requests.peaks.preview');
+        $this->actingAs($admin)->postJson($previewRoute, $payload)->assertOk()
+            ->assertJsonPath('data.0.detail', $expected[0].' · Nave pico privada · SIN UBICAR');
+        $preview = $this->actingAs($portal)->postJson($previewRoute, $payload)->assertOk()->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.detail', $expected[0])
+            ->assertJsonPath('data.1.detail', $expected[1])
+            ->assertJsonPath('data.2.detail', $expected[2]);
+        $this->assertDatabaseCount('merchandise_requests', 0);
+
+        $payload['peak_confirmation'] = $preview->json('peak_confirmation');
+        $this->post(route('merchandise-requests.store'), $payload)->assertSessionHasNoErrors();
+        $draft = MerchandiseRequest::query()->sole();
+        $this->assertTrue($draft->isDraft());
+        $this->get(route('merchandise-requests.draft.edit', $draft))->assertOk()
+            ->assertSee('"units_per_peak":1680', false)->assertSee('"units_per_peak":95', false)
+            ->assertSee('"units_per_peak":450', false);
+
+        $payload['lines'] = $draft->lines->map(fn ($row): array => [
+            'item_id' => $row->item_id, 'line_type' => 'peak', 'quantity' => 1,
+            'stock_pallet_id' => $row->stock_pallet_id, 'stock_peak_index' => $row->stock_peak_index,
+        ])->all();
+        $payload['submit_action'] = 'submit';
+        $this->patch(route('merchandise-requests.draft.update', $draft), $payload)->assertSessionHasNoErrors();
+        $this->assertFalse($draft->fresh()->isDraft());
+        $this->assertSame([1680, 95, 450], $draft->fresh()->lines->pluck('units_per_peak')->all());
+
+        $newWarehouse = Warehouse::factory()->for($client)->create(['name' => 'Nave de traslado posterior']);
+        // Later stock corrections must not rewrite the order detail.
+        $first->update(['peak_2' => 1500, 'quantity_units' => 3595, 'unlocated_warehouse_id' => $newWarehouse->id]);
+        $this->get(route('merchandise-requests.show', $draft))->assertOk()
+            ->assertSeeText($expected)->assertDontSeeText('Nave pico privada');
+        $this->get(route('dispatches.requests.show', $draft))->assertForbidden();
+        $this->actingAs($admin)->get(route('merchandise-requests.show', $draft))->assertOk()
+            ->assertSeeText($expected)->assertSeeText('Nave pico privada')->assertDontSeeText('Nave de traslado posterior');
+        $this->get(route('dispatches.requests.show', $draft))->assertOk()
+            ->assertSeeText($expected[0].' · Nave pico privada · SIN UBICAR');
+        $this->postJson($previewRoute, $payload)->assertUnprocessable()
+            ->assertJsonValidationErrors('lines');
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_order_edits_consume_other_peaks_without_duplicating_an_existing_position(): void
+    {
+        $client = Client::factory()->create();
+        $item = Item::factory()->for($client)->create();
+        $batch = $this->batch($item, null, '2026-03-10', attributes: [
+            'quantity_units' => 170, 'peak_1' => 40, 'peak_2' => 30,
+        ]);
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $line = ['item_id' => $item->id, 'line_type' => 'peak', 'quantity' => 1, 'stock_pallet_id' => $batch->id, 'stock_peak_index' => 1];
+        $this->actingAs($admin)->post(route('merchandise-requests.store'), [
+            'client_id' => $client->id, 'service_level' => 'standard_24h', 'lines' => [$line],
+        ])->assertSessionHasNoErrors();
+        $order = MerchandiseRequest::query()->sole();
+        $requested = $order->lines()->sole();
+
+        $this->patch(route('merchandise-requests.lines.update', $order), [
+            'lines' => [['line_id' => $requested->id, 'quantity' => 2]],
+        ])->assertSessionHasErrors('lines.0.quantity');
+        $this->post(route('merchandise-requests.lines.store', $order), ['lines' => [$line]])
+            ->assertSessionHasErrors('lines.0.stock_pallet_id');
+
+        $line['stock_peak_index'] = null;
+        $preview = $this->postJson(route('merchandise-requests.lines.peaks.preview', $order), ['lines' => [$line]])
+            ->assertOk()->assertJsonPath('data.0.detail', "Pico 2 · 30 unidades · Sin lote · Partida #{$batch->id} · Entrada 10/03/2026 · Ubicación de origen sin registro");
+        $this->post(route('merchandise-requests.lines.store', $order), [
+            'lines' => [$line], 'peak_confirmation' => $preview->json('peak_confirmation'),
+        ])->assertRedirect(route('merchandise-requests.show', $order))->assertSessionHasNoErrors();
+        $this->assertSame([1, 2], $order->lines()->orderBy('id')->pluck('stock_peak_index')->all());
+        $this->assertSame([40, 30], $order->lines()->orderBy('id')->pluck('units_per_peak')->all());
+    }
+
     public function test_generic_unit_demand_uses_fifo_and_skips_quarantine_and_inactive_warehouses_at_loading(): void
     {
         $client = Client::factory()->create();

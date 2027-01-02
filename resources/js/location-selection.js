@@ -1,4 +1,5 @@
 import '../css/location-selection.css';
+import { dispatchBlockingRows } from './location-retirement-preview.js';
 
 const selector = '[data-location-selection]';
 const format = new Intl.NumberFormat('es-ES');
@@ -103,7 +104,7 @@ function setupLocationSelection(root) {
 
         try {
             const impact = await request(root.dataset.preview, selection);
-            review = { ...selection, token: impact.token, confirm_stock: action === 'retire' && impact.batches > 0 };
+            review = { ...selection, token: impact.token, confirm_stock: action === 'retire' && impact.occupied > 0 };
             reviewTrigger = trigger;
             dialog.querySelector('[data-review-title]').textContent = titles[action];
             dialog.querySelector('[data-review-summary]').textContent = format.format(impact.locations) + ' ubicaciones · '
@@ -113,7 +114,10 @@ function setupLocationSelection(root) {
             fillRows(dialog.querySelector('[data-review-warehouses]'), impact.warehouses.map((site) => (
                 site.name + ' (' + site.code + '): ' + format.format(site.locations) + ' ubicaciones, '
                 + format.format(site.occupied) + ' ocupadas'
-                + (action === 'retire' ? '. Destino: ' + site.destination : '')
+                + (action === 'retire' && site.occupied > 0 ? '. Destino: ' + site.destination + ' de ' + site.name : '')
+            )));
+            fillRows(dialog.querySelector('[data-review-location-list]'), impact.selected_locations.map(({ code, name, id }) => (
+                [code, name && name !== code ? name : null, '#' + id].filter(Boolean).join(' · ')
             )));
             const batches = (impact.merchandise ?? []).map((batch) => (
                 [batch.sku, batch.client, batch.lot, format.format(batch.units) + ' uds.'].filter(Boolean).join(' · ')
@@ -130,6 +134,9 @@ function setupLocationSelection(root) {
             const blocked = Object.entries(impact.blockers);
             conflicts.textContent = blocked.map(([label, count]) => label + ': ' + format.format(count)).join(' · ');
             conflicts.hidden = blocked.length === 0;
+            const blockingDispatches = dialog.querySelector('[data-review-dispatches]');
+            blockingDispatches.replaceChildren(...dispatchBlockingRows(impact.blocking_dispatches));
+            blockingDispatches.hidden = impact.blocking_dispatches.length === 0;
             confirmButton.hidden = blocked.length > 0;
             confirmButton.disabled = false;
             dialog.showModal();

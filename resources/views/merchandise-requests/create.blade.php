@@ -74,6 +74,7 @@
             method="POST"
             action="{{ $formAction ?? route('merchandise-requests.store') }}"
             data-merchandise-request-form
+            data-peak-preview-endpoint="{{ route('merchandise-requests.peaks.preview') }}"
             data-search-endpoint="{{ $searchEndpoint }}"
             data-client-id="{{ $client?->id }}"
             data-allow-required-units="{{ $allowRequiredUnits ? '1' : '0' }}"
@@ -232,6 +233,7 @@
                     Sin líneas.
                 </div>
 
+                <div class="order-peak-breakdown" data-request-peak-preview aria-live="polite" hidden></div>
                 <div class="merchandise-request-summary-list merchandise-request-line-list" data-request-summary-rows></div>
 
                 <div class="item-filter-actions action-buttons page-actions-compact merchandise-request-submit merchandise-request-submit--inline">

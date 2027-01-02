@@ -92,6 +92,7 @@ class AddMerchandiseRequestLineRequest extends FormRequest
             'lines.*.quantity' => ['nullable', 'integer', 'min:0'],
             'lines.*.destination_location' => ['nullable', 'string', 'max:255'],
             'lines.*.fill_truck' => ['boolean'],
+            'peak_confirmation' => ['nullable', 'string'],
             'lines.*.required_units' => $this->allowsRequiredUnits()
                 ? ['nullable', 'integer', 'min:1', 'max:9223372036854775807']
                 : ['prohibited'],
@@ -139,22 +140,23 @@ class AddMerchandiseRequestLineRequest extends FormRequest
             return $this->resolvedLines;
         }
 
-        $resolved = app(OrderStockSelection::class)->resolve(
-            $this->merchandiseRequestClientId(), $this->input('lines', []), $this->allowsRequiredUnits(),
-        );
+        $resolved = $this->resolveForOrder($this->route('merchandiseRequest'));
         $this->resolvedLines = $resolved['lines'];
         $this->resolvedErrors = $resolved['errors'];
 
         return $this->resolvedLines;
     }
 
-    private function merchandiseRequestClientId(): int
+    public function resolveForOrder(MerchandiseRequest $order): array
     {
-        $merchandiseRequest = $this->route('merchandiseRequest');
+        $order->loadMissing('lines');
+        $excludedPeaks = $order->lines
+            ->where('line_type', WmsLineType::PEAK)->whereNotNull('stock_pallet_id')->whereNotNull('stock_peak_index')
+            ->groupBy('stock_pallet_id')->map->pluck('stock_peak_index')->all();
 
-        return $merchandiseRequest instanceof MerchandiseRequest
-            ? (int) $merchandiseRequest->client_id
-            : 0;
+        return app(OrderStockSelection::class)->resolve(
+            (int) $order->client_id, $this->input('lines', []), $this->allowsRequiredUnits(), $excludedPeaks,
+        );
     }
 
     public function allowsRequiredUnits(): bool

@@ -176,6 +176,7 @@
                         data-no-results-message="Sin resultados"
                         data-searching-message="Buscando..."
                         data-error-message="Error al buscar"
+                        data-autocomplete-floating="portal"
                         data-stock-item-filter
                     >
                         <div class="ajax-autocomplete-control">
@@ -187,14 +188,18 @@
                                 class="auth-input"
                                 placeholder="Buscar referencia"
                                 aria-labelledby="stock-item-filter-label"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                aria-expanded="false"
+                                aria-controls="stock-item-results"
                                 autocomplete="off"
                                 data-autocomplete-input
                             >
                             <button type="button" class="ajax-autocomplete-clear" data-autocomplete-clear hidden>Limpiar</button>
                         </div>
-                        <div class="ajax-autocomplete-panel" data-autocomplete-panel hidden>
-                            <div class="ajax-autocomplete-status" data-autocomplete-status>Escribe al menos 2 caracteres...</div>
-                            <div class="ajax-autocomplete-list" data-autocomplete-list role="listbox"></div>
+                        <div class="ajax-autocomplete-panel stock-item-results" data-autocomplete-panel hidden>
+                            <div class="ajax-autocomplete-status" role="status" data-autocomplete-status></div>
+                            <div id="stock-item-results" class="ajax-autocomplete-list" aria-labelledby="stock-item-filter-label" data-autocomplete-list role="listbox"></div>
                         </div>
                     </div>
                 </div>

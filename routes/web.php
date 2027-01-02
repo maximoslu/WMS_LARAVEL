@@ -769,6 +769,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/solicitudes-mercancia/buscar-mercancias', [MerchandiseRequestController::class, 'searchItems'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('merchandise-requests.items.search');
+    Route::post('/solicitudes-mercancia/previsualizar-picos', [MerchandiseRequestController::class, 'previewPeaks'])
+        ->middleware('minimum.role:'.Role::CLIENTE)
+        ->name('merchandise-requests.peaks.preview');
     Route::post('/solicitudes-mercancia', [MerchandiseRequestController::class, 'store'])
         ->middleware(['minimum.role:'.Role::CLIENTE, RecordClientExperienceOperation::class])
         ->name('merchandise-requests.store');
@@ -781,6 +784,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/solicitudes-mercancia/{merchandiseRequest}/lineas', [MerchandiseRequestController::class, 'storeLine'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('merchandise-requests.lines.store');
+    Route::post('/solicitudes-mercancia/{merchandiseRequest}/previsualizar-picos', [MerchandiseRequestController::class, 'previewAddedPeaks'])
+        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->name('merchandise-requests.lines.peaks.preview');
     Route::patch('/solicitudes-mercancia/{merchandiseRequest}/lineas', [MerchandiseRequestController::class, 'updateLines'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('merchandise-requests.lines.update');

@@ -1,3 +1,5 @@
+import { dispatchBlockingRows } from '../location-retirement-preview.js';
+
 export function bindLocationReset(byId, api, savedVersion, complete, status) {
     const button = byId('reset');
     const dialog = byId('reset-dialog');
@@ -42,7 +44,8 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
         amounts.textContent = 'Ubicaciones ocupadas: ' + impact.occupied + ' · Partidas afectadas: ' + impact.batches
             + ' · Unidades: ' + impact.units + ' · Reservas: ' + impact.reservations + ' (' + impact.reserved_units
             + ' uds.) · Tareas: ' + impact.tasks + ' · Destino: SIN UBICAR de ' + data.warehouse.name + '.';
-        result.append(source, amounts, previewList('Ubicaciones que se retirarán', data.retire), previewList('Ubicaciones nuevas', data.create));
+        const selected = impact.selected_locations.map(({ code, id }) => code + ' (#' + id + ')');
+        result.append(source, amounts, previewList('Ubicaciones que se retirarán', selected), previewList('Ubicaciones nuevas', data.create));
         if (impact.merchandise.length) {
             const rows = impact.merchandise.map(batch => [batch.client, batch.sku, batch.lot, batch.units + ' uds.'].filter(Boolean).join(' · '));
             result.append(previewList('Mercancía afectada · ' + impact.merchandise_total + ' referencias/lotes', rows));
@@ -60,6 +63,7 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
             item.textContent = label + ' (' + count + ')';
             list.append(item);
         }
+        list.append(...dispatchBlockingRows(impact.blocking_dispatches));
         result.append(list);
     }
 

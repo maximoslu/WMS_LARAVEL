@@ -20,6 +20,7 @@ class MerchandiseRequestLine extends Model
         'line_type',
         'box_package',
         'stock_peak_index',
+        'peak_origin',
         'lot',
         'destination_location',
         'units_per_pallet',
@@ -41,6 +42,7 @@ class MerchandiseRequestLine extends Model
             'box_package' => 'array',
             'stock_pallet_id' => 'integer',
             'stock_peak_index' => 'integer',
+            'peak_origin' => 'array',
             'requested_units' => 'integer',
 
             'required_units' => 'integer',

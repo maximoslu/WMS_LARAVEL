@@ -101,6 +101,7 @@ final class MerchandiseRequestCreationService
                 'line_type' => $line['line_type'],
                 'box_package' => $line['box_package'] ?? null,
                 'stock_peak_index' => $line['stock_peak_index'],
+                'peak_origin' => $line['peak_origin'] ?? null,
                 'lot' => $line['lot'],
                 'destination_location' => $line['destination_location'] ?? null,
                 'units_per_pallet' => $line['units_per_pallet'],

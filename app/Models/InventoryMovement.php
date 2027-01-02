@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\ImmutableLedgerRecord;
 use App\Models\Concerns\NormalizesLotAttribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryMovement extends Model
 {
@@ -42,6 +43,32 @@ class InventoryMovement extends Model
     public const CORRECTION = 'correction';
 
     protected $guarded = [];
+
+    public function originLocation(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'from_location_id');
+    }
+
+    public function originWarehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class, 'from_warehouse_id');
+    }
+
+    public function dispatchOriginLabel(bool $fullLocation): ?string
+    {
+        $warehouse = $this->originWarehouse ?? $this->originLocation?->warehouse;
+        if ($warehouse?->client_id !== null && (int) $warehouse->client_id !== (int) $this->client_id) {
+            return null;
+        }
+
+        if ($this->originLocation !== null) {
+            return $fullLocation ? $this->originLocation->fullDisplayLabel() : $this->originLocation->displayLabel();
+        }
+
+        return $this->from_location_id === null && $warehouse !== null && $this->source === 'live'
+            ? ($warehouse->name ?: $warehouse->code).' · SIN UBICAR'
+            : null;
+    }
 
     protected function casts(): array
     {

@@ -835,3 +835,7 @@ Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 8
 ## 30/12/2026 · INC-004.2 · Prefijo de ubicaciones por nave
 
 El Diseñador confirma equivalencias y conserva los IDs, existencias y medidas de las ubicaciones. El prefijo se registra en la nave y los códigos anteriores se conservan para búsquedas y lecturas PDA. [Expediente](../../docs/research/WMS_INC_004_2_PREFIJOS.md).
+
+## 02/01/2027 · INC-009 · Trazabilidad de ubicaciones y picos
+
+La retirada lógica de ubicaciones usa la carga física pendiente y los conflictos operativos de la nave. El detalle histórico lee el origen del movimiento o de la instantánea. Los picos conservan cantidad, lote y partida, además de fecha y ubicación acreditadas en los nuevos pedidos. [Expediente](../../docs/research/WMS_INC_009_STOCK_UBICACIONES_PEDIDOS.md).

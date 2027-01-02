@@ -434,8 +434,13 @@
                         @if (filled($requestedLine->notes))
                             <span>{{ $requestedLine->notes }}</span>
                         @endif
-                        @if ($locationLabel = $requestedLine->stockPallet?->fullLocationLabel())
-                            <span>{{ $locationLabel }}</span>
+                        @php
+                            $originLabels = $dispatchLine?->usesRecordedPickingOrigin()
+                                ? $dispatchLine->pickingLocationSummaries(fullLocation: true)->pluck('location')->unique()->implode(' · ')
+                                : ($dispatch->hasStockApplied() ? null : $requestedLine->stockPallet?->fullLocationLabel());
+                        @endphp
+                        @if ($originLabels !== null && $originLabels !== '')
+                            <span>{{ $originLabels }}</span>
                         @endif
                         @if ($dispatchLine)
                             <span>Cargado {{ $dispatchLine->loadedQuantityLabel() }}</span>

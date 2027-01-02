@@ -31,6 +31,7 @@ use App\Support\MerchandiseRequestCsv;
 use App\Support\MerchandiseRequestDetail;
 use App\Support\MerchandiseRequestProgress;
 use App\Support\OperationalTable;
+use App\Support\OrderPeakBreakdown;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockVariantCatalog;
 use App\Support\TodayDashboard;
@@ -280,6 +281,32 @@ class MerchandiseRequestController extends Controller
         return response()->json(['data' => $rows], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
+    public function previewPeaks(StoreMerchandiseRequestRequest $request): JsonResponse
+    {
+        $client = Client::query()->where('active', true)->findOrFail($request->effectiveClientId());
+
+        $lines = $request->validatedLines();
+
+        return response()->json([
+            'data' => OrderPeakBreakdown::forSelection(
+                $lines, ! $request->user()->hasRole(Role::CLIENTE) || $client->show_storage_occupancy_to_client,
+            ),
+            'peak_confirmation' => OrderPeakBreakdown::selectionSignature($lines),
+        ]);
+    }
+
+    public function previewAddedPeaks(AddMerchandiseRequestLineRequest $request, MerchandiseRequest $merchandiseRequest): JsonResponse
+    {
+        abort_unless($this->canAcceptInternalLines($merchandiseRequest), 409);
+
+        $lines = $request->validatedLines();
+
+        return response()->json([
+            'data' => OrderPeakBreakdown::forSelection($lines, true),
+            'peak_confirmation' => OrderPeakBreakdown::selectionSignature($lines),
+        ]);
+    }
+
     public function store(
         StoreMerchandiseRequestRequest $request,
         MerchandiseRequestScheduleService $scheduleService,
@@ -399,6 +426,7 @@ class MerchandiseRequestController extends Controller
                     'line_type' => $line['line_type'],
                     'box_package' => $line['box_package'] ?? null,
                     'stock_peak_index' => $line['stock_peak_index'],
+                    'peak_origin' => $line['peak_origin'] ?? null,
                     'lot' => $line['lot'],
                     'destination_location' => $line['destination_location'],
                     'units_per_pallet' => $line['units_per_pallet'],
@@ -561,9 +589,7 @@ class MerchandiseRequestController extends Controller
                 ]);
         }
 
-        $requestedLines = $request->validatedLines();
-
-        DB::transaction(function () use ($request, $merchandiseRequest, $requestedLines, $audit): void {
+        DB::transaction(function () use ($request, $merchandiseRequest, $audit): void {
             $lockedRequest = MerchandiseRequest::query()
                 ->whereKey($merchandiseRequest->id)
                 ->lockForUpdate()
@@ -577,6 +603,16 @@ class MerchandiseRequestController extends Controller
                 ]);
             }
 
+            $resolved = $request->resolveForOrder($lockedRequest);
+            if ($resolved['errors'] !== []) {
+                throw ValidationException::withMessages($resolved['errors']);
+            }
+            if ($request->filled('peak_confirmation')
+                && $request->input('peak_confirmation') !== OrderPeakBreakdown::selectionSignature($resolved['lines'])) {
+                throw ValidationException::withMessages(['lines' => OrderPeakBreakdown::CHANGED]);
+            }
+            $requestedLines = collect($resolved['lines']);
+
             $createdLines = collect();
 
             foreach ($requestedLines as $line) {
@@ -586,6 +622,7 @@ class MerchandiseRequestController extends Controller
                     'line_type' => $line['line_type'],
                     'box_package' => $line['box_package'] ?? null,
                     'stock_peak_index' => $line['stock_peak_index'],
+                    'peak_origin' => $line['peak_origin'] ?? null,
                     'lot' => $line['lot'],
                     'destination_location' => $line['destination_location'],
                     'units_per_pallet' => $line['units_per_pallet'],
@@ -610,9 +647,9 @@ class MerchandiseRequestController extends Controller
                 clientId: $lockedRequest->client_id,
                 newValues: [
                     'line_count' => $createdLines->count(),
-                    'requested_pallets' => collect($requestedLines)->sum('requested_pallets'),
-                    'requested_peaks' => collect($requestedLines)->sum('requested_peaks'),
-                    'requested_units' => collect($requestedLines)->sum('requested_units'),
+                    'requested_pallets' => $requestedLines->sum('requested_pallets'),
+                    'requested_peaks' => $requestedLines->sum('requested_peaks'),
+                    'requested_units' => $requestedLines->sum('requested_units'),
                     'dispatch_synced' => $lockedRequest->openDispatch instanceof GoodsDispatch
                         && in_array($lockedRequest->openDispatch->status, [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING], true),
                 ],
@@ -727,6 +764,11 @@ class MerchandiseRequestController extends Controller
                         if ($request->boolean('pending_only')) {
                             $quantity += intdiv($servedUnits, $unitsPerQuantity);
                         }
+                    }
+                    if ($line->isPeakLine() && $line->stock_peak_index !== null && $quantity > $line->requestedPeaksCount()) {
+                        throw ValidationException::withMessages([
+                            "lines.{$rowKey}.quantity" => 'Esta línea corresponde a un pico concreto. Añade otro pico como nueva línea.',
+                        ]);
                     }
                     $requestedUnits = $quantity * $unitsPerQuantity;
                     if ($unitsPerQuantity <= 0 || $requestedUnits > 2147483647 || ($hasShipments && $requestedUnits <= $servedUnits)) {
@@ -989,6 +1031,8 @@ class MerchandiseRequestController extends Controller
                 'box_name' => $line->box_package['name'] ?? null,
                 'box_factor' => $line->box_package['units_per_box'] ?? null,
                 'stock_peak_index' => $line->stock_peak_index,
+                'lot' => $line->lot,
+                'units_per_peak' => $line->units_per_peak,
                 'quantity' => $line->requestedQuantity(),
                 'destination_location' => $line->destination_location,
                 'required_units' => $line->required_units,

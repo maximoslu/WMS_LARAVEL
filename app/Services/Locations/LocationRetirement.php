@@ -87,7 +87,7 @@ final class LocationRetirement
             ->orderBy('id')->lockForUpdate()->get();
         $occupied = $stock->filter(fn (StockPallet $batch): bool => $batch->quantity_units > 0 || $batch->full_pallets > 0 || $batch->peaks_count > 0 || (float) $batch->warehouse_pallets > 0
         );
-        $tasks = $this->tasks->inspect($warehouseId, $ids, $stock->modelKeys());
+        $tasks = $this->tasks->inspect($warehouseId, $ids, $stock);
         $blockers = $this->blockers($ids) + $tasks['blockers'];
         $warehouses = Warehouse::query()->whereIn('id', $locations->pluck('warehouse_id'))->orderBy('id')->get()->map(
             function (Warehouse $warehouse) use ($locations, $occupied): array {
@@ -110,6 +110,7 @@ final class LocationRetirement
         return ['warehouse_id' => $warehouseId, 'stock' => $stock, 'tasks' => $tasks, 'impact' => [
             'warehouses' => $warehouses,
             'locations' => $locations->count(),
+            'selected_locations' => $locations->map(fn (Location $location): array => $location->only(['id', 'code', 'name']))->all(),
             'occupied' => $occupied->pluck('location_id')->unique()->count(),
             'batches' => $stock->count(),
             'units' => $occupied->sum('quantity_units'),
@@ -124,6 +125,7 @@ final class LocationRetirement
             'reserved_units' => $reservations->sum('remaining_units'),
             'tasks' => $tasks['count'],
             'blockers' => $blockers,
+            'blocking_dispatches' => $tasks['blocking_dispatches'],
             'fingerprint' => hash('sha256', json_encode([
                 $locations->map(fn (Location $location): array => $location->getAttributes())->all(),
                 $stock->map(fn (StockPallet $batch): array => $batch->getAttributes())->all(),

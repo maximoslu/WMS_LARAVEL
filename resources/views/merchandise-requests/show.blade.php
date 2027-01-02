@@ -193,6 +193,9 @@
                 <h3 id="order-lines-title">Líneas del pedido</h3>
             </div>
 
+            @include('merchandise-requests.peak-breakdown', [
+                'peaks' => \App\Support\OrderPeakBreakdown::forOrder($merchandiseRequest, ! $isClient || $merchandiseRequest->client->show_storage_occupancy_to_client),
+            ])
             @include('merchandise-requests.operational-lines')
 
             @if ($canAddInternalLine)
@@ -202,6 +205,7 @@
                     class="wms-add-order-line"
                     id="anadir-linea-pedido"
                     data-merchandise-request-form
+                    data-peak-preview-endpoint="{{ route('merchandise-requests.lines.peaks.preview', $merchandiseRequest) }}"
                     data-search-endpoint="{{ $searchEndpoint }}"
                     data-client-id="{{ $merchandiseRequest->client_id }}"
                     data-allow-required-units="{{ $merchandiseRequest->client?->allow_order_line_required_units ? '1' : '0' }}"
@@ -221,6 +225,7 @@
                         </div>
                     </div>
 
+                    <div class="order-peak-breakdown" data-request-peak-preview aria-live="polite" hidden></div>
                     <section class="merchandise-request-entry-row wms-add-order-line-entry" aria-label="Nueva línea de pedido">
                         <label class="auth-field merchandise-request-reference-field">
                             <span>Referencia / SKU</span>
@@ -338,13 +343,13 @@
                                     @endphp
                                     <tr>
                                         <td class="order-table-strong">{{ $line->item?->sku ?? 'Artículo eliminado' }}</td>
-                                        <td>{{ $line->lineTypeLabel() }}</td>
+                                        <td>{{ $line->lineTypeLabel() }}{{ $line->isPeakLine() && $line->stock_peak_index ? ' '.$line->stock_peak_index : '' }}</td>
                                         <td>
                                             @if ($lineLocked)
                                                 {{ $editableQuantity ?? number_format($lineProgress['pending_units'], 0, ',', '.').' uds' }}
                                             @else
                                                 <input type="hidden" name="lines[{{ $line->id }}][line_id]" value="{{ $line->id }}">
-                                                <input type="number" min="1" step="1" name="lines[{{ $line->id }}][quantity]" value="{{ old("lines.{$line->id}.quantity", $editableQuantity) }}" class="auth-input">
+                                                <input type="number" min="1" step="1" @if ($line->isPeakLine() && $line->stock_peak_index) max="{{ $editableQuantity }}" @endif name="lines[{{ $line->id }}][quantity]" value="{{ old("lines.{$line->id}.quantity", $editableQuantity) }}" class="auth-input">
                                             @endif
                                         </td>
                                         <td>{{ number_format($line->requestedUnitsTotal(), 0, ',', '.') }} uds</td>

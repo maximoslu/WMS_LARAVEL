@@ -99,6 +99,7 @@ final class LocationManagementSelection
                 $guarded = DB::table('pilot_location_write_guards')->whereIn('location_id', $changing->modelKeys())
                     ->orderBy('location_id')->lockForUpdate()->pluck('location_id');
                 $impact['blockers'] = $guarded->isEmpty() ? [] : ['Ubicaciones protegidas por un piloto' => $guarded->count()];
+                $impact['blocking_dispatches'] = [];
             }
             $versions = array_map(
                 fn (string $scenario) => WarehousePlanRevision::query()->where('warehouse_id', $site->id)->where('scenario', $scenario)

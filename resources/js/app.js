@@ -8,7 +8,7 @@ import './global-search';
 import './operational-tables';
 import './order-selection';
 import '../css/order-stock-selector.css';
-import { bindOrderStockSelector, orderStockLineKey } from './order-stock-selector';
+import { bindOrderPeakPreview, bindOrderStockSelector, orderStockLineKey } from './order-stock-selector';
 import './inbound-notices';
 import './goods-receipt-documents';
 import './location-recommendations';
@@ -387,9 +387,14 @@ const createAutocomplete = (root, options = {}) => {
     const list = root.querySelector('[data-autocomplete-list]');
     const endpoint = root.dataset.endpoint;
     const useFixedPanel = root.dataset.autocompleteFloating === 'fixed';
+    const usePortal = root.dataset.autocompleteFloating === 'portal';
 
     if (!input || !clearButton || !panel || !status || !list || !endpoint) {
         return null;
+    }
+
+    if (usePortal) {
+        document.body.append(panel);
     }
 
     const minChars = Number.parseInt(root.dataset.minChars ?? '2', 10);
@@ -424,6 +429,29 @@ const createAutocomplete = (root, options = {}) => {
 
     const positionPanel = () => {
         const rootRect = root.getBoundingClientRect();
+        if (usePortal) {
+            const viewport = window.visualViewport;
+            const left = (viewport?.offsetLeft ?? 0) + 8;
+            const top = (viewport?.offsetTop ?? 0) + 8;
+            const right = left + (viewport?.width ?? window.innerWidth) - 16;
+            const bottom = top + (viewport?.height ?? window.innerHeight) - 16;
+            const spaceAbove = rootRect.top - top - 6;
+            const spaceBelow = bottom - rootRect.bottom - 6;
+            if (rootRect.bottom <= top || rootRect.top >= bottom) {
+                dismissPanel();
+                return;
+            }
+
+            const height = Math.min(320, list.scrollHeight + status.offsetHeight + 28);
+            const flip = spaceBelow < height && spaceAbove > spaceBelow;
+            const width = Math.min(Math.max(rootRect.width, 320), right - left);
+            panel.style.width = `${width}px`;
+            panel.style.left = `${Math.min(Math.max(rootRect.left, left), right - width)}px`;
+            panel.style.top = `${flip ? rootRect.top - 6 : rootRect.bottom + 6}px`;
+            panel.style.maxHeight = `${Math.max(0, Math.min(320, flip ? spaceAbove : spaceBelow))}px`;
+            panel.style.transform = flip ? 'translateY(-100%)' : '';
+            return;
+        }
         const estimatedPanelHeight = Math.min(panel.scrollHeight || 320, 320);
         const spaceBelow = window.innerHeight - rootRect.bottom;
         const spaceAbove = rootRect.top;
@@ -451,6 +479,7 @@ const createAutocomplete = (root, options = {}) => {
     const openPanel = () => {
         panel.hidden = false;
         root.classList.add('is-open');
+        if (usePortal) input.setAttribute('aria-expanded', 'true');
         positionPanel();
     };
 
@@ -459,8 +488,19 @@ const createAutocomplete = (root, options = {}) => {
         root.classList.remove('is-open');
         highlightedIndex = -1;
         panel.classList.remove('ajax-autocomplete-panel--fixed');
+        if (usePortal) input.setAttribute('aria-expanded', 'false');
         clearPanelPosition();
         renderResults();
+    };
+
+    const dismissPanel = () => {
+        window.clearTimeout(timer);
+        timer = null;
+        controller?.abort();
+        controller = null;
+        results = [];
+        setStatus('');
+        closePanel();
     };
 
     const updateClearButton = () => {
@@ -478,7 +518,11 @@ const createAutocomplete = (root, options = {}) => {
             options.onClear?.();
         }
 
-        closePanel();
+        if (usePortal) {
+            dismissPanel();
+        } else {
+            closePanel();
+        }
     };
 
     const renderResults = () => {
@@ -488,6 +532,7 @@ const createAutocomplete = (root, options = {}) => {
                 class="ajax-autocomplete-option${index === highlightedIndex ? ' is-active' : ''}"
                 data-autocomplete-option
                 data-index="${index}"
+                ${usePortal ? `id="${list.id}-option-${index}" tabindex="-1"` : ''}
                 role="option"
                 aria-selected="${index === highlightedIndex ? 'true' : 'false'}"
             >
@@ -498,12 +543,21 @@ const createAutocomplete = (root, options = {}) => {
             </button>
         `).join('');
 
+        if (usePortal) {
+            if (highlightedIndex >= 0) {
+                input.setAttribute('aria-activedescendant', `${list.id}-option-${highlightedIndex}`);
+            } else {
+                input.removeAttribute('aria-activedescendant');
+            }
+        }
+
         if (!panel.hidden) {
             positionPanel();
         }
     };
 
     const fetchResults = async () => {
+        timer = null;
         const query = input.value.trim();
 
         if (query.length < minChars || options.canSearch?.() === false) {
@@ -561,14 +615,17 @@ const createAutocomplete = (root, options = {}) => {
             setStatus(messages.error);
             renderResults();
             openPanel();
+        } finally {
+            if (controller === request) controller = null;
         }
     };
 
     input.addEventListener('input', () => {
         window.clearTimeout(timer);
 
-        if (options.preventImplicitSubmit) {
+        if (options.preventImplicitSubmit || usePortal) {
             controller?.abort();
+            controller = null;
             results = [];
             setStatus('');
             closePanel();
@@ -580,7 +637,11 @@ const createAutocomplete = (root, options = {}) => {
         }
 
         updateClearButton();
-        timer = window.setTimeout(fetchResults, 300);
+        if (!usePortal || input.value.trim().length >= minChars) {
+            timer = window.setTimeout(fetchResults, 300);
+        } else {
+            timer = null;
+        }
     });
 
     input.addEventListener('focus', () => {
@@ -593,14 +654,19 @@ const createAutocomplete = (root, options = {}) => {
     });
 
     input.addEventListener('keydown', (event) => {
-        if (options.preventImplicitSubmit && event.key === 'Enter') {
+        if (usePortal && event.key === 'Escape' && (!panel.hidden || timer !== null)) {
+            event.preventDefault();
+            dismissPanel();
+            return;
+        }
+        if ((options.preventImplicitSubmit || (usePortal && (timer !== null || controller !== null))) && event.key === 'Enter') {
             if (event.isComposing) {
                 return;
             }
             event.preventDefault();
         }
         if (panel.hidden || results.length === 0) {
-            if (event.key === 'ArrowDown' && input.value.trim().length >= minChars) {
+            if (!usePortal && event.key === 'ArrowDown' && input.value.trim().length >= minChars) {
                 openPanel();
             }
 
@@ -659,18 +725,34 @@ const createAutocomplete = (root, options = {}) => {
         selectedLabel = '';
         results = [];
         setSelection(null);
-        setStatus(messages.empty);
+        if (!usePortal) setStatus(messages.empty);
         updateClearButton();
         input.focus();
     });
 
     document.addEventListener('click', (event) => {
+        if (usePortal) {
+            if (!root.contains(event.target) && !panel.contains(event.target)) dismissPanel();
+            return;
+        }
         if (!root.contains(event.target)) {
             closePanel();
         }
     });
 
-    if (useFixedPanel) {
+    if (usePortal) {
+        document.addEventListener('focusin', (event) => {
+            if (!root.contains(event.target) && !panel.contains(event.target)) dismissPanel();
+        });
+        window.visualViewport?.addEventListener('resize', () => {
+            if (!panel.hidden) positionPanel();
+        });
+        window.visualViewport?.addEventListener('scroll', () => {
+            if (!panel.hidden) positionPanel();
+        });
+    }
+
+    if (useFixedPanel || usePortal) {
         window.addEventListener('resize', () => {
             if (!panel.hidden) {
                 positionPanel();
@@ -685,19 +767,13 @@ const createAutocomplete = (root, options = {}) => {
     }
 
     root.dataset.autocompleteBound = 'true';
-    setStatus(messages.empty);
+    setStatus(usePortal ? '' : messages.empty);
     updateClearButton();
 
     return {
         root,
         input,
-        invalidate: () => {
-            window.clearTimeout(timer);
-            controller?.abort();
-            results = [];
-            setStatus('');
-            closePanel();
-        },
+        invalidate: dismissPanel,
         clear: () => {
             input.value = '';
             selectedLabel = '';
@@ -725,7 +801,8 @@ const setupStockFilters = () => {
     const locationValueInput = form.querySelector('[data-stock-location-value]');
     const batchStatusSelect = form.querySelector('select[name="batch_status"]');
 
-    createAutocomplete(form.querySelector('[data-stock-item-filter]'), {
+    const itemFilter = createAutocomplete(form.querySelector('[data-stock-item-filter]'), {
+        scrollSelection: true,
         buildParams: () => ({
             client_id: clientSelect?.value ?? '',
             active_only: '0',
@@ -759,6 +836,10 @@ const setupStockFilters = () => {
                 searchValueInput.value = '';
             }
         },
+    });
+
+    form.addEventListener('change', (event) => {
+        if (event.target !== itemFilter?.input) itemFilter?.invalidate();
     });
 
     createAutocomplete(form.querySelector('[data-stock-lot-filter]'), {
@@ -992,6 +1073,7 @@ const setupMerchandiseRequestBuilder = () => {
     };
 
     const selectedItems = () => Array.from(lines.values());
+    const updatePeakPreview = bindOrderPeakPreview(form, escapeHtml);
 
     const renderSummary = () => {
         const selected = selectedItems();
@@ -1015,6 +1097,7 @@ const setupMerchandiseRequestBuilder = () => {
         summaryEmpty.hidden = selected.length > 0;
         submitButton.disabled = selected.length === 0;
         syncHiddenInputs();
+        updatePeakPreview(selected);
 
         summaryRows.innerHTML = selected.map((line, index) => {
             const key = escapeHtml(orderStockLineKey(line));
@@ -1024,6 +1107,9 @@ const setupMerchandiseRequestBuilder = () => {
             const editableMainQuantity = line.line_type === 'pallet' || usesUnits;
             const peakValue = line.line_type === 'peak' ? line.selected_quantity : 0;
             const location = line.location_label ? ` · ${line.location_label}` : '';
+            const presentation = line.line_type === 'peak'
+                ? (line.stock_peak_index ? `Pico ${line.stock_peak_index} · ${formatVariantUnits(line)}` : 'Picos por orden de entrada')
+                : formatVariantUnits(line);
             const destinationLocation = line.destination_location ?? '';
             const requiredUnits = line.required_units ?? '';
             const requiredUnitsMarkup = allowRequiredUnits && line.line_type !== 'box' ? `
@@ -1042,7 +1128,7 @@ const setupMerchandiseRequestBuilder = () => {
                 <div class="merchandise-request-line-ref">
                     <strong>${escapeHtml(line.sku)}</strong>
                     <span>${escapeHtml(line.description)}</span>
-                    <small>${escapeHtml(line.line_type === 'peak' && !line.stock_peak_index ? 'Picos por orden de entrada' : formatVariantUnits(line))} · ${escapeHtml(line.lot === 'NO LOTE' ? 'Sin lote' : line.lot ? 'Lote ' + line.lot : 'Cualquier lote')}${escapeHtml(location)}${line.stock_pallet_id ? ' · Partida #' + escapeHtml(line.stock_pallet_id) : ' · Partida automática'}</small>
+                    <small>${escapeHtml(presentation)} · ${escapeHtml(line.lot === 'NO LOTE' ? 'Sin lote' : line.lot ? 'Lote ' + line.lot : 'Cualquier lote')}${escapeHtml(location)}${line.stock_pallet_id ? ' · Partida #' + escapeHtml(line.stock_pallet_id) : ' · Partida automática'}</small>
                     ${line.quantity_max != null ? `<small>Disponibles para añadir: ${escapeHtml(formatRequestedQuantity(line, Math.max(0, line.quantity_max - line.selected_quantity)))}</small>` : ''}
                 </div>
                 <label class="auth-field merchandise-request-line-quantity">
@@ -1173,6 +1259,7 @@ const setupMerchandiseRequestBuilder = () => {
                     required_units: Number.isFinite(requiredUnits) && requiredUnits > 0 ? requiredUnits : '',
                 });
                 syncHiddenInputs();
+                updatePeakPreview(selectedItems());
             }
 
             return;
@@ -1216,6 +1303,7 @@ const setupMerchandiseRequestBuilder = () => {
             if (valid) {
                 lines.set(lineKey, { ...item, selected_quantity: quantity });
                 syncHiddenInputs();
+                updatePeakPreview(selectedItems());
                 if (summaryUnits) {
                     const total = selectedItems().reduce((sum, line) => line.line_type === 'unit' ? sum + line.selected_quantity : sum, 0);
                     summaryUnits.textContent = formatNumber.format(total);

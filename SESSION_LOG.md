@@ -8082,3 +8082,7 @@ Dirección · Servidor_MONGE · codex/inc-004-2. El Diseñador revisa y guarda l
 ## 01/01/2027 · INC-007 · Pedidos, preparación y salidas
 
 Servidor_MONGE · Dirección, Administración y Almacén. Candidata aislada en codex/inc-007 desde 435bc3c4. Integra selector jerárquico, ficha compacta y expedición desde SIN UBICAR. Chromium en 1366 y 390 px y pruebas focalizadas iniciales superadas. Validación del árbol integrado en curso en LAB/INC-007. [Expediente](docs/research/WMS_INC_007_PEDIDOS.md).
+
+## 02/01/2027 · INC-009 · Stock, Ubicaciones y Pedidos
+
+Servidor_MONGE · Rama `codex/inc-009` sobre `5a28ce7c`. La revisión operativa identifica las salidas que bloquean la retirada de ubicaciones y conserva el origen de las expediciones aplicadas. Stock separa su desplegable de los filtros. Pedidos presenta las cantidades por pico y guarda el origen acreditado en las nuevas líneas. Candidata en validación aislada. [Expediente técnico](docs/research/WMS_INC_009_STOCK_UBICACIONES_PEDIDOS.md).

@@ -267,9 +267,14 @@
                 <h3 id="location-review-title" data-review-title></h3>
                 <p data-review-summary></p>
                 <ul data-review-warehouses></ul>
+                <details>
+                    <summary>Ubicaciones seleccionadas</summary>
+                    <ul data-review-location-list></ul>
+                </details>
                 <ul data-review-stock hidden></ul>
                 <p data-review-question></p>
                 <p data-review-conflicts role="alert" hidden></p>
+                <ul data-review-dispatches hidden></ul>
                 <div class="action-buttons">
                     <button class="button-secondary compact-button" value="cancel" autofocus>No, cancelar</button>
                     <button class="button-primary compact-button" type="button" data-confirm-selection>Sí, confirmar</button>

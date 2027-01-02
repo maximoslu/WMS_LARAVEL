@@ -7923,6 +7923,32 @@ body.brand-body.app-shell-body .goods-receipt-workbench {
     bottom: calc(100% + 0.35rem);
 }
 
+.stock-item-results {
+    position: fixed;
+    z-index: 180;
+    right: auto;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.stock-item-results[hidden] {
+    display: none;
+}
+
+.stock-item-results:not([hidden]) {
+    display: flex;
+}
+
+.stock-item-results .ajax-autocomplete-list {
+    min-height: 0;
+    max-height: none;
+    overscroll-behavior: contain;
+}
+
+.stock-item-results .ajax-autocomplete-option {
+    min-height: 44px;
+}
+
 .ajax-autocomplete-status {
     font-size: 0.78rem;
     color: var(--brand-soft);

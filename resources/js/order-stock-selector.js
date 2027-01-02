@@ -78,6 +78,114 @@ export function orderStockOptions(reference, lot, batch) {
     }));
 }
 
+export function bindOrderPeakPreview(form, escapeHtml) {
+    const root = form.querySelector('[data-request-peak-preview]');
+    const endpoint = form.dataset.peakPreviewEndpoint;
+    if (!root || !endpoint) return () => {};
+
+    const confirmation = document.createElement('input');
+    confirmation.type = 'hidden';
+    confirmation.name = 'peak_confirmation';
+    form.append(confirmation);
+    let controller;
+    let timer;
+    let requestBody;
+    let ready = true;
+    let expanded = false;
+
+    function update(lines) {
+        const hasPeaks = lines.some((line) => line.line_type === 'peak');
+        const body = hasPeaks ? JSON.stringify({
+            client_id: form.dataset.clientId,
+            submit_action: 'draft',
+            lines: lines.map((line) => ({
+                item_id: line.item_id,
+                line_type: line.line_type,
+                box_name: line.box_name,
+                box_factor: line.box_factor,
+                stock_pallet_id: line.stock_pallet_id,
+                stock_peak_index: line.stock_peak_index,
+                stock_lot: line.stock_lot,
+                quantity: line.selected_quantity,
+                required_units: line.required_units || null,
+            })),
+        }) : '';
+        if (body === requestBody) return;
+
+        controller?.abort();
+        clearTimeout(timer);
+        requestBody = body;
+        ready = !hasPeaks;
+        confirmation.value = '';
+        root.hidden = !hasPeaks;
+        root.textContent = hasPeaks ? 'Consultando el desglose de picos…' : '';
+        if (!hasPeaks) return;
+
+        const request = new AbortController();
+        controller = request;
+        timer = setTimeout(async () => {
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': form.querySelector('[name="_token"]')?.value ?? '',
+                    },
+                    body,
+                    signal: request.signal,
+                });
+                const payload = await response.json();
+                if (request.signal.aborted) return;
+
+                if (!response.ok || !Array.isArray(payload.data) || !payload.data.length || typeof payload.peak_confirmation !== 'string') {
+                    throw new Error(Object.values(payload.errors ?? {}).flat()[0] ?? 'No se pudo consultar la disponibilidad de los picos.');
+                }
+
+                const title = 'Desglose de picos solicitados';
+                const peaks = payload.data.map((peak) => '<li><strong>' + escapeHtml(peak.sku) + '</strong> · '
+                    + escapeHtml(peak.description) + '<br>' + escapeHtml(peak.detail) + '</li>').join('');
+                const list = '<ul class="order-peak-breakdown-list">' + peaks + '</ul>';
+                if (payload.data.length > 3) {
+                    const count = payload.data.reduce((total, peak) => total + peak.count, 0);
+                    root.innerHTML = '<details' + (expanded ? ' open' : '') + '><summary>' + title + ' (' + number.format(count)
+                        + ')</summary>' + list + '</details>';
+                    root.querySelector('details').addEventListener('toggle', (event) => {
+                        expanded = event.currentTarget.open;
+                    });
+                } else {
+                    root.innerHTML = '<strong>' + title + '</strong>' + list;
+                }
+                confirmation.value = payload.peak_confirmation;
+                ready = true;
+            } catch (error) {
+                if (request.signal.aborted) return;
+
+                root.textContent = error instanceof SyntaxError ? 'No se pudo consultar la disponibilidad de los picos.' : error.message;
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'button-secondary compact-button btn-compact';
+                retry.textContent = ' Volver a consultar';
+                retry.addEventListener('click', () => {
+                    requestBody = null;
+                    update(lines);
+                });
+                root.append(' ', retry);
+            }
+        }, 180);
+    }
+
+    form.addEventListener('submit', (event) => {
+        if (ready) return;
+
+        event.preventDefault();
+        root.setAttribute('tabindex', '-1');
+        root.focus();
+    });
+
+    return update;
+}
+
 export function bindOrderStockSelector(form, onChange, setFeedback) {
     const root = form.querySelector('[data-request-stock-selector]');
     const summary = root.querySelector('[data-request-stock-reference]');

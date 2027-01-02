@@ -8,7 +8,7 @@
             <div>
                 <strong>{{ $line->item?->sku ?? 'Artículo eliminado' }}</strong>
                 <p>{{ $line->item?->description }}</p>
-                <small>{{ $line->lineTypeLabel() }} · {{ $line->unitsLabel() }}</small>
+                <small>{{ $line->lineTypeLabel() }}{{ $line->isPeakLine() && $line->stock_peak_index ? ' '.$line->stock_peak_index : '' }} · {{ $line->unitsLabel() }}</small>
                 @if ($line->fill_truck)
                     <span class="wms-line-type-pill wms-line-type-pill--peak">PARA RELLENAR CAMION</span>
                 @endif

@@ -6,6 +6,7 @@ use App\Enums\MerchandiseRequestServiceLevel;
 use App\Models\Client;
 use App\Models\Role;
 use App\Services\MerchandiseRequests\OrderStockSelection;
+use App\Support\OrderPeakBreakdown;
 use App\Support\WmsLineType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -144,6 +145,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
             'lines.*.quantity' => ['nullable', 'integer', 'min:0'],
             'lines.*.destination_location' => ['nullable', 'string', 'max:255'],
             'lines.*.fill_truck' => ['boolean'],
+            'peak_confirmation' => ['nullable', 'string'],
             'lines.*.required_units' => $this->allowsRequiredUnits()
                 ? ['nullable', 'integer', 'min:1', 'max:9223372036854775807']
                 : ['prohibited'],
@@ -159,6 +161,11 @@ class StoreMerchandiseRequestRequest extends FormRequest
             foreach ($this->resolvedErrors() as $field => $message) {
                 $validator->errors()->add($field, $message);
                 $this->addLegacyQuantitiesError($validator, $message, $field);
+            }
+
+            if ($lines !== [] && $this->filled('peak_confirmation')
+                && $this->input('peak_confirmation') !== OrderPeakBreakdown::selectionSignature($lines)) {
+                $validator->errors()->add('lines', OrderPeakBreakdown::CHANGED);
             }
 
             if ($lines === [] && ! $this->isDraftSubmission()) {

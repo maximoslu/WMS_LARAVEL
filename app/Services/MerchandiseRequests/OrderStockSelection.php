@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\StockPallet;
 use App\Services\Search\SearchTerm;
 use App\Services\Stock\StockRotationInventory;
+use App\Support\OrderPeakBreakdown;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockLinePayloadResolver;
 use App\Support\Stock\StockVariantCatalog;
@@ -96,7 +97,7 @@ final class OrderStockSelection
         ];
     }
 
-    public function resolve(int $clientId, array $rows, bool $allowRequiredUnits): array
+    public function resolve(int $clientId, array $rows, bool $allowRequiredUnits, array $excludedPeaks = []): array
     {
         $rows = collect($rows)->filter(fn (array $row): bool => is_numeric($row['quantity'] ?? null) && (int) $row['quantity'] > 0);
         if ($rows->isEmpty()) {
@@ -108,6 +109,11 @@ final class OrderStockSelection
         $items = $this->aliases($clientId, $selected->pluck('sku')->unique())->keyBy('id');
         $aliasesBySku = $items->groupBy(fn (Item $item): string => $this->skuKey($item), preserveKeys: true);
         $stock = $this->stock($clientId, $items->keys());
+        foreach ($excludedPeaks as $batchId => $positions) {
+            foreach ($positions as $position) {
+                unset($stock[$batchId]['peaks'][$position]);
+            }
+        }
         $policy = $items->first()?->client->stock_rotation_policy ?? StockRotationPolicy::Fifo;
         $ordered = collect($stock)->groupBy(fn (array $candidate): string => $this->skuKey($candidate['batch']->item), preserveKeys: true)
             ->map(fn (Collection $batches) => $batches->sortBy(fn (array $entry) => $policy->priority($entry['batch']))->keys()->all());
@@ -115,7 +121,11 @@ final class OrderStockSelection
         $errors = [];
 
         // Place explicit requests first so automatic selections cannot take their stock.
-        foreach ($rows->sortBy(fn (array $row): array => [blank($row['stock_pallet_id'] ?? null), blank($row['stock_lot'] ?? null)]) as $key => $row) {
+        foreach ($rows->sortBy(fn (array $row): array => [
+            blank($row['stock_pallet_id'] ?? null),
+            blank($row['stock_peak_index'] ?? null),
+            blank($row['stock_lot'] ?? null),
+        ]) as $key => $row) {
             $item = $selected->get(is_numeric($row['item_id'] ?? null) ? (int) $row['item_id'] : 0);
             $aliases = $item === null ? null : $aliasesBySku->get($this->skuKey($item));
             if ($item === null || $aliases === null) {
@@ -245,16 +255,49 @@ final class OrderStockSelection
             $line['required_units'] = $payloads[$index]['required_units'] ?? null;
             $line['fill_truck'] = (bool) ($payloads[$index]['fill_truck'] ?? false);
         }
+        unset($line);
+        $resolved['lines'] = OrderPeakBreakdown::withOrigins($resolved['lines'], $clientId);
 
         return $resolved;
     }
 
     public function hydrate(iterable $rows, Client $client, bool $isClient): array
     {
-        $selected = $this->variants->hydrateSelections($rows, $client->id, forOrder: true);
+        $rows = collect($rows);
+        $pinnedPeaks = $rows->filter(fn ($row): bool => is_array($row)
+            && ($row['line_type'] ?? null) === WmsLineType::PEAK && is_numeric($row['stock_pallet_id'] ?? null));
+        $selected = $this->variants->hydrateSelections($rows->except($pinnedPeaks->keys()), $client->id, forOrder: true);
         $items = $this->items($client->id)
-            ->whereIn('id', collect($rows)->filter(fn ($row): bool => is_array($row))->pluck('item_id')->filter(fn ($id) => is_numeric($id)))
+            ->whereIn('id', $rows->filter(fn ($row): bool => is_array($row))->pluck('item_id')->filter(fn ($id) => is_numeric($id)))
             ->get()->keyBy('id');
+        $batches = StockPallet::query()->where('client_id', $client->id)
+            ->whereKey($pinnedPeaks->pluck('stock_pallet_id')->unique()->all())->with(['item', 'location.warehouse', 'unlocatedWarehouse'])
+            ->get()->keyBy('id');
+        foreach ($pinnedPeaks as $row) {
+            $item = is_numeric($row['item_id'] ?? null) ? $items->get((int) $row['item_id']) : null;
+            $batch = $batches->get($row['stock_pallet_id']);
+            if ($item === null || (int) ($row['quantity'] ?? 0) < 1 || ($batch !== null && $this->skuKey($batch->item) !== $this->skuKey($item))) {
+                continue;
+            }
+
+            $slot = filled($row['stock_peak_index'] ?? null) ? (int) $row['stock_peak_index'] : null;
+            $selected[] = [
+                ...$this->reference($item),
+                'line_type' => WmsLineType::PEAK,
+                'stock_lot' => $row['stock_lot'] ?? null,
+                'lot' => $row['lot'] ?? $batch?->lot,
+                'stock_pallet_id' => (int) $row['stock_pallet_id'],
+                'stock_peak_index' => $slot,
+                'units_per_peak' => $row['units_per_peak'] ?? ($slot === null ? null : $batch?->peakQuantity($slot)),
+                'location_label' => $batch?->fullLocationLabel() ?? $batch?->unlocatedWarehouseLabel(),
+                'quantity_max' => $slot === null ? null : 1,
+                'selected_quantity' => (int) $row['quantity'],
+                'required_units' => $row['required_units'] ?? null,
+                'destination_location' => $row['destination_location'] ?? null,
+                'fill_truck' => filter_var($row['fill_truck'] ?? false, FILTER_VALIDATE_BOOL),
+            ];
+        }
+
         $automatic = [];
         foreach ($rows as $row) {
             if (! is_array($row) || filled($row['stock_pallet_id'] ?? null) || ! is_numeric($row['item_id'] ?? null)

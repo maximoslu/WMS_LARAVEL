@@ -29,6 +29,20 @@ body.brand-body.app-shell-body .location-review form {
 .location-review ul {
     padding-inline-start: 1.25rem;
     list-style: disc;
+    overflow-wrap: anywhere;
+}
+
+.location-review [data-review-location-list] {
+    max-height: min(14rem, 35vh);
+    overflow: auto;
+}
+
+.location-review [data-review-dispatches] {
+    margin: 0;
+}
+
+.location-review [data-review-dispatches] li + li {
+    margin-block-start: 0.5rem;
 }
 
 .location-catalog {

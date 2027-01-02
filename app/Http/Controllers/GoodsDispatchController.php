@@ -451,6 +451,10 @@ class GoodsDispatchController extends Controller
             'lines.allocations.stockPallet.location.warehouse',
             'lines.sourceRequestLine',
         ]);
+        if ($goodsDispatch->hasStockApplied()) {
+            $goodsDispatch->load('lines.recordedDispatchMovements');
+        }
+        $goodsDispatch->lines->each(fn ($line) => $line->setRelation('dispatch', $goodsDispatch));
 
         $processes = app(OrderProcesses::class);
         $orderProcess = $goodsDispatch->merchandise_request_id && $processes::enabled()

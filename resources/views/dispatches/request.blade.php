@@ -268,6 +268,10 @@
             <span>{{ $visibleLineCount }} {{ $visibleLineCount === 1 ? 'línea' : 'líneas' }}</span>
         </div>
 
+        @include('merchandise-requests.peak-breakdown', [
+            'peaks' => \App\Support\OrderPeakBreakdown::forOrder($merchandiseRequest, true),
+        ])
+
         @if ($dispatch)
             <form method="POST" action="{{ route('dispatches.confirm-loading', $dispatch) }}" class="warehouse-request-preparation-form" @if ($canEditLoading) data-warehouse-request-allocations @endif>
                 @csrf
@@ -322,6 +326,8 @@
                         fn ($candidate) => ! $candidate->is_extra_line && (int) $candidate->item_id === (int) $line->item_id
                             && (string) $candidate->line_type === (string) $line->line_type
                             && (int) ($candidate->stock_peak_index ?? 0) === (int) ($line->stock_peak_index ?? 0)
+                            && (! $line->isPeakLine() || ($candidate->source_request_line_id === null
+                                && (int) $candidate->stock_pallet_id === (int) $line->stock_pallet_id))
                     );
                     $lineKey = $dispatchLine ? 'line_'.$dispatchLine->id : null;
                     $lineFulfillment = $fulfillmentLines->get((int) $line->id);
@@ -377,7 +383,7 @@
                     $servedPickingLocationSummaries = collect($lineFulfillment['served_picking_locations'] ?? []);
                     $currentPickingLocationSummaries = $dispatchLine?->pickingLocationSummaries(fullLocation: true) ?? collect();
                     $pickingLocationSummaries = $servedPickingLocationSummaries->concat($currentPickingLocationSummaries)->values();
-                    if ($pickingLocationSummaries->isEmpty() && $line->stockPallet !== null) {
+                    if ($pickingLocationSummaries->isEmpty() && ! $dispatchLine?->usesRecordedPickingOrigin() && $line->stockPallet !== null) {
                         $pickingLocationSummaries = collect([[
                             'location' => $line->stockPallet->fullLocationLabel() ?? 'Sin ubicación registrada',
                             'quantity' => null,

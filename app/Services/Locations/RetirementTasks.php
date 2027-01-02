@@ -2,11 +2,9 @@
 
 namespace App\Services\Locations;
 
-use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
 use App\Models\OperationalTask;
 use App\Models\User;
-use App\Services\Stock\StockAvailability;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -16,19 +14,17 @@ final class RetirementTasks
 {
     private const REASON = 'Ubicación retirada. La mercancía permanece en SIN UBICAR de la misma nave. Comprueba su nueva ubicación antes de preparar.';
 
-    public function __construct(private readonly StockAvailability $availability) {}
+    public function __construct(private readonly RetirementDispatches $dispatches) {}
 
-    public function inspect(?int $warehouseId, array $locations, array $batches): array
+    public function inspect(?int $warehouseId, array $locations, Collection $stock): array
     {
+        $batches = $stock->modelKeys();
         $guidedLines = DB::table('guided_picking_lines')->whereIn('stock_pallet_id', $batches)->orderBy('id')->lockForUpdate()->get();
         $guided = GuidedPickingRun::query()->whereKey($guidedLines->pluck('guided_picking_id')->unique())
             ->whereIn('operational_task_id', OperationalTask::query()->where('warehouse_id', $warehouseId)->select('id'))
             ->whereNull('cancelled_at')->orderBy('id')->lockForUpdate()->get();
-        $dispatchIds = DB::table('goods_dispatches')->whereIn('status', [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING])
-            ->whereIn('id', DB::table('goods_dispatch_lines')->where(fn (Builder $lines) => $lines
-                ->whereIn('stock_pallet_id', $batches)->orWhereIn('id', DB::table('goods_dispatch_line_allocations')
-                ->whereIn('stock_pallet_id', $batches)->select('goods_dispatch_line_id')))->select('goods_dispatch_id'))
-            ->orderBy('id')->lockForUpdate()->pluck('id');
+        $dispatches = $this->dispatches->inspect($stock);
+        $dispatchIds = $dispatches['open_ids'];
         $putawayIds = DB::table('stock_putaways')->where(fn (Builder $putaways) => $putaways
             ->whereIn('origin_location_id', $locations)->orWhereIn('held_location_id', $locations)
             ->orWhereIn('preferred_location_id', $locations)->orWhereIn('replenishment_destination_id', $locations))
@@ -60,10 +56,8 @@ final class RetirementTasks
             'Pasos físicos iniciados que requieren conciliación' => $inProgress->count(),
             'Preparaciones abiertas con extracción registrada' => $pickedOpen->count(),
             'Reservas con mercancía ya extraída para entrega' => $prepared->count(),
-            'Salidas con carga física confirmada' => $this->availability->preparations(collect($batches), current: true)
-                ->flatten(1)->pluck('dispatch_id')->unique()->count(),
             'Reposiciones iniciadas que requieren conciliación' => $openReplenishments->whereNotNull('started_at')->count(),
-        ]);
+        ]) + $dispatches['blockers'];
 
         return [
             'count' => $tasks->count() + $openReplenishments->count(),
@@ -71,9 +65,10 @@ final class RetirementTasks
             'tasks' => $tasks,
             'replenishments' => $openReplenishments,
             'blockers' => $blockers,
+            'blocking_dispatches' => $dispatches['blocking'],
             'fingerprint' => [
                 $tasks->map(fn (OperationalTask $task): array => [$task->id, $task->version, $task->status, $task->assignment_id])->all(),
-                $guided->modelKeys(), $guidedLines, $openReplenishments, $dispatchIds,
+                $guided->modelKeys(), $guidedLines, $openReplenishments, $dispatchIds, $dispatches['blocking'],
             ],
         ];
     }

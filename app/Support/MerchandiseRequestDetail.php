@@ -69,7 +69,9 @@ class MerchandiseRequestDetail
                         ? $dispatchLine->allocations->pluck('lot')
                         : [$dispatchLine->lot],
                 )->filter()->unique()->values();
-                $row['requested_location'] = $internal ? $line->stockPallet?->fullLocationLabel() : null;
+                $row['requested_location'] = $internal
+                    ? ($line->isPeakLine() ? ($line->peak_origin['location'] ?? null) : $line->stockPallet?->fullLocationLabel())
+                    : null;
                 $row['locations'] = $internal ? $row['served_picking_locations']
                     ->concat($loaded->flatMap(fn (GoodsDispatchLine $line) => $line->pickingLocationSummaries(fullLocation: true)))
                     ->unique(fn (array $location) => [$location['location'], $location['lot'] ?? null])->values() : collect();

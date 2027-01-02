@@ -38,8 +38,19 @@ class MerchandiseRequestFulfillmentService
                 && in_array($dispatch->status, $finalizedStatuses, true))
             ->reject(fn (GoodsDispatch $dispatch): bool => $currentDispatch !== null && (int) $dispatch->id === (int) $currentDispatch->id);
 
+        $finalizedDispatches->filter->hasStockApplied()->loadMissing('lines.recordedDispatchMovements');
+        $finalizedDispatches->each(fn (GoodsDispatch $dispatch) => $dispatch->lines
+            ->each(fn (GoodsDispatchLine $line) => $line->setRelation('dispatch', $dispatch)));
+        if ($currentDispatch !== null) {
+            $currentDispatch->loadMissing(['lines.allocations.stockPallet.location.warehouse', 'lines.stockPallet.location.warehouse']);
+            if ($currentDispatch->hasStockApplied()) {
+                $currentDispatch->loadMissing('lines.recordedDispatchMovements');
+            }
+            $currentDispatch->lines->each(fn (GoodsDispatchLine $line) => $line->setRelation('dispatch', $currentDispatch));
+        }
+
         $currentLinesByRequestLine = $currentDispatch
-            ? $currentDispatch->loadMissing(['lines.allocations.stockPallet.location.warehouse', 'lines.stockPallet.location.warehouse'])->lines->groupBy('source_request_line_id')
+            ? $currentDispatch->lines->groupBy('source_request_line_id')
             : collect();
 
         $servedLinesByRequestLine = self::servedLinesByRequestLine($finalizedDispatches);

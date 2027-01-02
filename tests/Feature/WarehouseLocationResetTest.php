@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\DecaDocument;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
@@ -257,6 +258,96 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertSame(40, $batch->refresh()->quantity_units);
         $this->assertEquals(0, $batch->warehouse_pallets);
         $this->assertTrue($batch->isPendingPlacement());
+    }
+
+    public function test_confirmed_dispatch_blocks_both_retirement_previews_until_stock_is_posted_and_keeps_its_origin(): void
+    {
+        [$manager, $site, $location, $batch, $item] = $this->nave();
+        $this->withoutVite()->actingAs($manager);
+        $site->update(['name' => 'Almacén de pruebas', 'code' => 'N11']);
+        $location->update(['name' => 'Hueco de origen', 'active' => false]);
+        $batch->update([
+            'client_id' => $site->client_id, 'location_text' => null, 'units_per_pallet' => 600,
+            'quantity_units' => 1200, 'full_pallets' => 2, 'warehouse_pallets' => 2, 'peaks_count' => 0, 'peak_1' => 0,
+        ]);
+        $dispatch = GoodsDispatch::factory()->create([
+            'client_id' => $site->client_id, 'created_by' => $manager->id, 'status' => GoodsDispatch::STATUS_PREPARING,
+        ]);
+        $line = GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->create([
+            'stock_pallet_id' => $batch->id, 'requested_pallets' => 1, 'requested_units' => 600,
+            'units_per_pallet' => 600, 'loaded_pallets' => 1, 'confirmed_at' => now(), 'confirmed_by' => $manager->id,
+        ]);
+        $allocation = $line->allocations()->create([
+            'stock_pallet_id' => $batch->id, 'units_per_pallet' => 600, 'loaded_pallets' => 1, 'loaded_partial_units' => 0,
+        ]);
+        $this->savePlan($site);
+        $catalog = ['action' => 'retire', 'all' => false, 'ids' => [$location->id],
+            'filters' => ['warehouse_id' => $site->id, 'status' => 'all']];
+        $designer = ['mode' => 'plan', 'version' => 1];
+        $outside = collect(['N19', 'N23', 'N38', 'NIC8'])->map(function (string $code) use ($site, $location, $item): array {
+            $warehouse = Warehouse::factory()->create(['code' => $code, 'client_id' => $site->client_id]);
+            $foreignLocation = Location::factory()->for($warehouse)->create(['code' => $location->code, 'active' => true]);
+            $foreignBatch = StockPallet::factory()->for($item)->create(['client_id' => $site->client_id, 'location_id' => $foreignLocation->id]);
+
+            return [$foreignLocation, $foreignBatch, $foreignBatch->fresh()->getRawOriginal()];
+        });
+
+        $blocked = $this->postJson(route('locations.selection.preview'), $catalog)->assertOk()
+            ->assertJsonPath('selected_locations.0.id', $location->id)
+            ->assertJsonPath('blockers.Salidas con carga física confirmada', 1)
+            ->assertJsonPath('blocking_dispatches.0.id', $dispatch->id)
+            ->assertJsonPath('blocking_dispatches.0.locations.0.id', $location->id)->json('token');
+        $designerToken = $this->postJson($this->route('reset-preview', $site), $designer)->assertOk()
+            ->assertJsonPath('impact.blocking_dispatches.0.number', $dispatch->dispatchNumber())
+            ->assertJsonPath('impact.blocking_dispatches.0.batch_ids.0', $batch->id)->json('token');
+        $this->postJson(route('locations.selection.apply'), $catalog + ['token' => $blocked, 'confirm_stock' => true])->assertUnprocessable();
+        $this->reset($site, $designerToken)->assertUnprocessable();
+        $this->assertSame(1200, $batch->fresh()->quantity_units);
+        $this->assertFalse($location->fresh()->retired());
+
+        $dispatch->update(['status' => GoodsDispatch::STATUS_SENT, 'sent_at' => now()]);
+        $this->postJson(route('locations.selection.preview'), $catalog)->assertOk()
+            ->assertJsonPath('blockers.Salidas con carga confirmada pendiente de conciliación', 1)
+            ->assertJsonPath('blocking_dispatches.0.id', $dispatch->id);
+
+        DB::transaction(fn () => app(StockDispatchAllocationService::class)->apply($dispatch, $manager));
+        $document = DecaDocument::query()->create([
+            'number' => 'LAB-FROZEN', 'created_by' => $manager->id, 'submission_key' => (string) Str::uuid(),
+            'carrier_key' => 'own', 'transport_date' => today(),
+            'snapshot' => ['origin' => 'Almacén de pruebas - Hueco de origen', 'destination' => 'Destino de prueba', 'plate' => 'LAB-001'],
+            'public_token' => Str::random(64), 'public_url' => 'https://example.test/lab', 'pdf_path' => 'lab/frozen.pdf',
+            'pdf_sha256' => hash('sha256', 'lab'), 'pdf_size' => 3, 'issued_at' => now(), 'retain_until' => now()->addYear(),
+        ]);
+        $dispatch->update([
+            'status' => GoodsDispatch::STATUS_COMPLETED, 'completed_at' => now(), 'stock_applied_at' => now(),
+            'deca_document_id' => $document->id,
+        ]);
+        $shipmentState = [$dispatch->fresh()->getRawOriginal(), $line->fresh()->getRawOriginal(), $allocation->fresh()->getRawOriginal(),
+            $document->fresh()->getRawOriginal(), InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole()->getRawOriginal()];
+
+        $this->get(route('dispatches.show', $dispatch))->assertOk()->assertSeeText('Almacén de pruebas - Hueco de origen');
+        $token = $this->postJson($this->route('reset-preview', $site), $designer)->assertOk()
+            ->assertJsonPath('impact.units', 600)->assertJsonCount(0, 'impact.blocking_dispatches')->assertJsonCount(0, 'blockers')->json('token');
+        $this->reset($site, $token)->assertOk();
+        $this->reset($site, $token)->assertConflict();
+        $this->assertTrue($location->fresh()->retired());
+        $this->assertSame(600, $batch->fresh()->quantity_units);
+        $this->assertSame($site->id, $batch->fresh()->unlocated_warehouse_id);
+        $this->assertSame($shipmentState, [
+            $dispatch->fresh()->getRawOriginal(), $line->fresh()->getRawOriginal(), $allocation->fresh()->getRawOriginal(),
+            $document->fresh()->getRawOriginal(), InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole()->getRawOriginal(),
+        ]);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_movements', [
+            'movement_type' => InventoryMovement::TRANSFER, 'stock_pallet_id' => $batch->id, 'units_delta' => 0,
+            'from_location_id' => $location->id, 'to_location_id' => null, 'to_warehouse_id' => $site->id,
+        ]);
+        foreach ($outside as [$foreignLocation, $foreignBatch, $stockBefore]) {
+            $this->assertFalse($foreignLocation->fresh()->retired());
+            $this->assertSame($stockBefore, $foreignBatch->fresh()->getRawOriginal());
+        }
+        $this->get(route('dispatches.show', $dispatch))->assertOk()
+            ->assertSeeText('Almacén de pruebas - Hueco de origen')->assertDontSeeText('Almacén de pruebas · SIN UBICAR');
     }
 
     public function test_latest_saved_plan_replaces_the_catalog_twice_and_keeps_stock_available_to_its_warehouse(): void
