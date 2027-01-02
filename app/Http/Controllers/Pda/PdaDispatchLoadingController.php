@@ -44,27 +44,30 @@ final class PdaDispatchLoadingController extends Controller
     {
         $context = $this->identity->context($request);
         $record = $this->scope($context)->with([
-            'transportService', 'shipments.units', 'shipments.dispatch.merchandiseRequest',
+            'transportService', 'shipments.units', 'shipments.dispatch',
             'shipments.dispatch.lines.stockPallet', 'shipments.dispatch.lines.allocations.stockPallet',
         ])
             ->findOrFail($manifest);
         $progress = [];
-        foreach ($record->shipments as $shipment) {
-            $dispatch = $shipment->dispatch;
-            $order = $dispatch->merchandiseRequest;
-            $clientId = (int) $context['client_id'];
-            if ($order === null || (int) $dispatch->client_id !== $clientId || (int) $order->client_id !== $clientId) {
-                continue;
-            }
+        if (! $context['user']->isWarehouseOperator()) {
+            $record->load('shipments.dispatch.merchandiseRequest');
+            foreach ($record->shipments as $shipment) {
+                $dispatch = $shipment->dispatch;
+                $order = $dispatch->merchandiseRequest;
+                $clientId = (int) $context['client_id'];
+                if ($order === null || (int) $dispatch->client_id !== $clientId || (int) $order->client_id !== $clientId) {
+                    continue;
+                }
 
-            $departed = in_array($dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true);
-            $summary = $fulfillment->summary($order, $departed ? null : $dispatch);
-            $progress[$shipment->id] = [
-                'reference' => $order->referenceCode(),
-                'served' => $summary['served_units'],
-                'current' => $summary['current_units'],
-                'pending' => $summary['pending_units_after_current'],
-            ];
+                $departed = in_array($dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true);
+                $summary = $fulfillment->summary($order, $departed ? null : $dispatch);
+                $progress[$shipment->id] = [
+                    'reference' => $order->referenceCode(),
+                    'served' => $summary['served_units'],
+                    'current' => $summary['current_units'],
+                    'pending' => $summary['pending_units_after_current'],
+                ];
+            }
         }
 
         return view('dispatch-manifests.pda', ['manifest' => $record, 'progress' => $progress]);
