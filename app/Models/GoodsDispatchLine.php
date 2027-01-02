@@ -441,8 +441,11 @@ class GoodsDispatchLine extends Model
      */
     public function pickingLocationSummaries(bool $fullLocation = false): Collection
     {
-        $historical = $this->usesRecordedPickingOrigin();
-        if ($historical) {
+        if ($this->automatic_unit_allocation) {
+            return collect();
+        }
+
+        if ($this->usesRecordedPickingOrigin()) {
             $recorded = $this->recordedDispatchMovements->where('source_id', $this->goods_dispatch_id)
                 ->where('client_id', $this->dispatch->client_id);
 
@@ -475,10 +478,6 @@ class GoodsDispatchLine extends Model
                 'quantity' => $allocation->pickingQuantityLabel($this->lineType() === WmsLineType::UNIT),
                 'units' => $allocation->loadedUnits(),
             ])->values();
-        }
-
-        if ($this->automatic_unit_allocation) {
-            return collect();
         }
 
         if (! $this->relationLoaded('allocations')) {
